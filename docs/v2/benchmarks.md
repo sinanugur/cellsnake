@@ -1,18 +1,10 @@
-# Release candidate measurements
+# Performance and memory
 
 ## Four-donor PBMC workload
 
 The four filtered 10x Genomics Chromium GEM-X 3′ v4 matrices contained 22,203 barcodes across 38,606 features. The dataset pages list 22,190 cells in total. We used all matrix columns. Default per-capture QC retained 20,152 cells (90.8%). The public datasets are provided by 10x Genomics under CC BY 4.0. See [donor 1](https://www.10xgenomics.com/datasets/5k_Human_Donor1_PBMC_3p_gem-x), [donor 2](https://www.10xgenomics.com/datasets/5k_Human_Donor2_PBMC_3p_gem-x), [donor 3](https://www.10xgenomics.com/datasets/5k_Human_Donor3_PBMC_3p_gem-x) and [donor 4](https://www.10xgenomics.com/datasets/5k_Human_Donor4_PBMC_3p_gem-x).
 
-From the extracted release, download about 102 MiB and plan a default run. The helper checks each HDF5 file against its SHA-256 digest and reuses verified downloads. Only the download requires network access.
-
-```bash
-Rscript --vanilla tools/pbmc22k.R pbmc-input
-cellsnake run pbmc-input/samples.csv -o pbmc --name baseline --cores 8 --dry-run
-cellsnake run pbmc-input/samples.csv -o pbmc --name baseline --cores 8
-cellsnake run -o pbmc --name baseline --cores 8
-cellsnake run -o pbmc --name integrated --from baseline --integrate rpca --cores 8
-```
+Use the [four-donor tutorial](pbmc.md) to download the same inputs, review QC and compare UMAPs. The timings below start after download and exclude scheduler queue time.
 
 These measurements used **2.0.0rc1** and its default gzip export. They establish a reference for RC2. No speedup is assumed for the new uncompressed mode. Snakemake ran locally inside one Slurm allocation with eight CPUs and 64 GiB, with one BLAS thread per worker. Each repetition used separate projects for one donor, two growing to four donors and four donors from scratch. Filesystem caches remained enabled. The table shows medians of three completed repetitions each. Timings include command startup and publication. Peak memory sums worker and controller RSS samples taken about once per second. Shared pages may count twice and brief spikes may be missed.
 
@@ -35,6 +27,21 @@ These measurements used **2.0.0rc1** and its default gzip export. They establish
 | Wilcoxon with Presto | 300.4 | 6.95 |
 
 Options reuse the populated four-donor project. Adding a donor retained earlier per-sample work and recomputed the joint population. All 24 cell metadata and marker tables matched across the three repetitions. A separate R process reopened and validated the first default Seurat object. These checks measure reproducibility on one machine and dataset. Review biological interpretation separately.
+
+Download the {download}`scenario measurements (TSV) <examples/pbmc-scenarios.tsv>` and {download}`stage measurements (TSV) <examples/pbmc-stages.tsv>` from this benchmark. In the scenario table, `lo` and `hi` are minimum and maximum elapsed seconds. `tree_gib` is the median of the sampled process-tree peaks, and `max_tree_gib` is their maximum. Cache and output sizes include earlier analyses in the same project. The interrupted base R Wilcoxon attempt is excluded from these completed measurements.
+
+### Where time went
+
+For the default four-donor run, Snakemake occupied 113.3 seconds of the 206.5-second median. A further 91.2 seconds elapsed during publication and bookkeeping. The stages below can overlap, so adding their durations overstates elapsed time. Peak memory here is the largest **individual worker** per stage, summarized over the three runs.
+
+| Default stage | Active seconds | Worker peak (GiB) |
+|---|---:|---:|
+| Import four captures concurrently | 8.3 | 1.02 |
+| Joint preprocessing and PCA | 60.6 | 5.66 |
+| Neighbors | 9.8 | 0.55 |
+| UMAP | 24.9 | 0.53 |
+| Clustering | 8.0 | 0.45 |
+| Descriptive markers | 21.6 | 3.76 |
 
 ### Resource guidance
 

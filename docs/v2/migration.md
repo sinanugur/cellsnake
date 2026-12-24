@@ -1,0 +1,31 @@
+# Migrating from 0.x
+
+CellSnake 2.0 replaces the earlier Python CLI and external workflow submodule. The new project format starts from the original cell-called matrices. Keep the original software, configuration and results together if you need to reproduce a 0.x analysis.
+
+## Recreate a study
+
+1. [Install RC2](release.md) into a fresh environment. Leave the old checkout and its submodule untouched.
+2. Prepare a [sample sheet](inputs.md) with the original capture IDs, raw UMI counts, condition and donor metadata. Use a separate output directory.
+3. Review per-sample QC and compare retained cells with the historical analysis. Revisit thresholds before comparing downstream results.
+4. Start a baseline. Give each alternative a descriptive name. Compare the saved settings and outputs before retiring the earlier workflow.
+
+```bash
+cellsnake run samples.csv -o study-v2 --name baseline --until qc
+cellsnake run -o study-v2 --name baseline --cores 4
+cellsnake run -o study-v2 --name fine --from baseline --resolution 1.2
+cellsnake config -o study-v2 --diff baseline fine
+```
+
+| Earlier workflow | CellSnake 2.0 |
+|---|---|
+| Python entry point and separate workflow checkout | One source tree, an R CLI and Snakemake |
+| Parameter combinations in directory names | [Named analyses](reruns.md) in a single project |
+| Previous workflow caches | Fresh `.cellsnake/` checkpoints shared across analyses |
+| Previous result directories | `results/index.html`, reports, tables and portable objects |
+| Statistical marker tables | Descriptive ranks by default. Use `--markers wilcox` for statistical tests. |
+
+Do not copy old configuration keys into the version 2 YAML. Start with `cellsnake init samples.csv -o another-study --full` to inspect all defaults in a fresh project. Numerical results can change with filtering, preprocessing and clustering settings.
+
+## Updating an RC1 project
+
+Back up the project and use a fresh RC2 software prefix. Run `cellsnake run -o study --name baseline --dry-run` with your saved analysis name, then repeat without `--dry-run`. RC2 refreshes publications and affected Wilcoxon checkpoints. Compatible numerical results are reused. After the refresh, [deferred export](reruns.md) uses the saved compression setting.

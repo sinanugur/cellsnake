@@ -32,8 +32,11 @@ if (args[1]=="install") {
   stopifnot(file.symlink(file.path(path,"bin/cellsnake"),link))
   cat("Installed",link,"\n")
 } else {
+  # Ship the buildable manual, excluding generated sites and previous archives.
+  manual <- c(".readthedocs.yaml","docs/conf.py","docs/index.rst","docs/requirements.txt",
+              "docs/Makefile","docs/make.bat","docs/_static","docs/_templates","docs/v2")
   files <- c(runtime,"README.md","CITATION.cff","CHANGELOG.md","config.yaml","metadata.csv",
-             "Dockerfile",".dockerignore","environment.yml","locks","tools","tests","docs/v2")
+             "Dockerfile",".dockerignore","environment.yml","locks","tools","tests",manual)
   stage <- file.path(tempdir(),name)
   copy_tree(files,stage)
   path <- file.path(dest,paste0(name,".tar.gz"))

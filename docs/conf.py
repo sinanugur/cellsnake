@@ -1,9 +1,18 @@
-# Configuration for the optional documentation build only.
+# Read the Docs builds the manual independently of the analysis environment.
+from pathlib import Path
+
 project = "CellSnake"
 author = "Sinan Uğur Umu"
-release = "2.0.0rc2"
+release = (Path(__file__).resolve().parents[1] / "cellsnake/VERSION").read_text().strip()
 extensions = ["myst_parser"]
-source_suffix = [".rst", ".md"]
+source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 include_patterns = ["index.rst", "v2/*.md"]
+myst_heading_anchors = 3
 html_theme = "alabaster"
-html_logo = "cellsnake-logo-blue-small.png"
+html_title = f"CellSnake {release}"
+html_static_path = ["_static"]
+templates_path = ["_templates"]
+html_sidebars = {"**": ["guide.html"]}
+html_theme_options = {"show_relbar_bottom": True}
+html_show_copyright = False
+html_use_index = False

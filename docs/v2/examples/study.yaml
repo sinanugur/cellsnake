@@ -1,0 +1,22 @@
+version: 2
+project:
+  samples: samples.csv
+  species: human
+qc:
+  mode: auto
+  nmads: 3
+analyses:
+  baseline:
+    clustering:
+      resolution: 0.8
+      resolutions: [0.4, 0.6, 1.2]
+  aligned:
+    extends: baseline
+    integration:
+      method: rpca
+      batch: sample
+  separate:
+    analysis:
+      mode: independent
+    output:
+      export: false

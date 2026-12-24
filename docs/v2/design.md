@@ -1,6 +1,8 @@
 # CellSnake 2.0 design
 
-**Status** — Phase 8 release candidate 2. The README documents the implemented CLI, including deferred delivery and cache cleanup. The CLI supports local and Slurm profiles. Explicit stage forcing remains a proposal. These commands describe an unreleased version. See the [implementation plan](implementation.md) for build order, tests and release gates.
+This page records design decisions and early proposals. For supported commands and options, see the [CLI reference](cli.md) and [configuration reference](configuration.md).
+
+**Development record for RC2.** The README documents the implemented CLI, including deferred delivery and cache cleanup. The CLI supports local and Slurm profiles. Explicit stage forcing remains a proposal. These commands describe an unreleased version. See the [implementation plan](implementation.md) for build order, tests and release gates.
 
 ## The user experience
 
@@ -63,7 +65,7 @@ Independent mode publishes `results/<name>/samples/<sample>/` with a full set of
 
 **Inputs.** Accept a sample sheet, a directory of sample folders, a single Cell Ranger output, a filtered 10x HDF5 file, a Matrix Market bundle or a trusted Seurat RDS containing retrievable RNA counts. Select gene expression features for multimodal 10x data. Reject unsupported assays and normalized-only inputs with an actionable message. Recompute from counts for RDS import. Preserve original identifiers and relevant cell metadata. Document that importing previous reductions and continuing an arbitrary Seurat analysis are outside this release.
 
-```csv
+```text
 sample,path,donor,condition,batch,qc_max_mito
 S1,data/S1,D1,control,B1,
 S2,data/S2,D2,control,B2,

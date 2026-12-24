@@ -1,6 +1,8 @@
 # CellSnake 2.0 implementation plan
 
-**Status** — Phase 8 release candidate 2. The R CLI supports joint, RPCA, CCA and independent analyses, resolution exploration, project comparison, optional per-capture scDblFinder calls and Wilcoxon testing. Project commands inspect history and freshness, compare settings, clean unreachable cache entries, and deliver exports, reports and gene plots from cache. See the [qualification record](release.md) and [measured timings](benchmarks.md). See the [design](design.md) and the repository README for current scope.
+This developer checklist records work across releases. For installation and current validation results, see the [release guide](release.md).
+
+**Development record for RC2.** The R CLI supports joint, RPCA, CCA and independent analyses, resolution exploration, project comparison, optional per-capture scDblFinder calls and Wilcoxon testing. Project commands inspect history and freshness, compare settings, clean unreachable cache entries, and deliver exports, reports and gene plots from cache. See the [qualification record](release.md) and [measured timings](benchmarks.md). See the [design](design.md) and the repository README for current scope.
 
 ## Starting point and migration
 
@@ -138,6 +140,15 @@ Compare equivalent operations with the pinned legacy workflow where runnable. Di
 ### Phase 8 · Release hardening
 
 RC2 adds persistent gzip or uncompressed RDS delivery, Wilcoxon backend messages, checks for damaged artifact receipts, a four-donor PBMC download helper and automated source and container validation. Run the suites from the actual extracted distribution. Verify the installed command from a new prefix. Keep the single-allocation and per-stage Slurm qualifications separate. The [release guide](release.md) describes validation scope.
+
+### Phase 9 · Documentation
+
+The manual separates the user guide from these development notes. It includes a CLI reference, YAML defaults, migration instructions and a worked example with figures from the RC1 PBMC benchmark. From the repository root, install the documentation-only requirements in an isolated environment and build with warnings treated as errors.
+
+```bash
+python -m pip install -r docs/requirements.txt
+sphinx-build -W --keep-going -b html docs docs/_build/html
+```
 
 ### Release checklist
 

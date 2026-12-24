@@ -1,0 +1,89 @@
+# CLI reference
+
+Run `cellsnake --help` for the installed command summary, `cellsnake --version` for the release, and `cellsnake doctor` to check the environment. Use `-o DIR` or `--outdir DIR` on project commands. The default is the working directory.
+
+## Create and run
+
+```text
+cellsnake init [INPUT] [-o DIR] [-c FILE] [--full]
+cellsnake run [INPUT] [-o DIR] [-c FILE] [SELECTION] [OPTIONS]
+```
+
+`INPUT` can be a CSV, capture directory, parent directory, HDF5 or Seurat RDS. See [input formats](inputs.md). Omit it to reuse a project's saved inputs. `init` creates settings and records samples without doing the numerical analysis. `--full` expands the default configuration. `run` can also create a project directly. `-c FILE` or `--config FILE` supplies a [version 2 YAML configuration](configuration.md).
+
+### Select analyses
+
+| Option | Behavior |
+|---|---|
+| `-n NAME`, `--name NAME` | Select one analysis. A run can create a new name. |
+| `--from NAME` | Copy this analysis's settings when creating a new name with `run`. |
+| `--analyses A,B` | Run a comma-separated list of existing names together. |
+| `--all-analyses` | Select all defined analyses. |
+
+Choose one of `--name`, `--analyses` and `--all-analyses`. Without a selection, CellSnake prefers the active name, then `default`, then the only analysis if there is just one. Specify a name if several remain possible.
+
+### Run controls
+
+| Option | Behavior |
+|---|---|
+| `--until qc` | Stop after per-capture QC and optional doublet detection. |
+| `-j N`, `--cores N` | Local CPU budget, default 1 for the local profile. |
+| `--profile local`, `--profile slurm`, `--profile DIR` | Select a built-in or trusted custom Snakemake profile. See [installation](release.md). |
+| `--jobs N` | Snakemake limit on simultaneous jobs. |
+| `--dry-run` | Preview cached and scheduled work without writing project changes or submitting jobs. |
+| `--verify` | Rehash inputs and verify numerical cache files when evaluating the run. |
+| `--verbose` | Show more Snakemake output including shell commands. |
+| `--no-export`, `--no-report` | Skip the Seurat export or analysis report for this invocation. QC still has its own report. |
+
+### Saved settings for a single analysis
+
+Use these options on `run`. The [configuration reference](configuration.md) lists defaults and additional YAML-only controls. Successful overrides persist. `--species` is a project-wide setting.
+
+| Option | Values |
+|---|---|
+| `--species` | `human`, `mouse`, `custom` |
+| `--qc`, `--nmads` | `auto`, `fixed` or `none` for QC. Use a positive MAD multiplier. |
+| `--min-features`, `--min-counts` | Nonnegative integer, `auto` or `null` |
+| `--max-features`, `--max-counts` | Nonnegative integer or `null` |
+| `--max-mito` | Percentage from 0 to 100, `auto` or `null` |
+| `--doublets` | `none` or `scdblfinder` |
+| `--doublet-action`, `--doublet-rate` | `flag` or `remove`, and `auto` or a fraction strictly between 0 and 1. Enable the detector first or in the same command. |
+| `--joint`, `--independent` | Choose one mode. Independent analysis requires integration to be off. |
+| `--integrate`, `--batch` | `none`, `rpca` or `cca`, and the name of a sample metadata column |
+| `--nfeatures`, `--npcs`, `--dims` | Positive integers. Dimensions cannot exceed requested PCs. |
+| `--seed` | Nonnegative integer |
+| `--resolution`, `--resolutions` | Positive primary value and optional comma-separated values. Use `--resolutions none` to clear extra partitions. |
+| `--markers` | `fast`, `wilcox` or `none` |
+| `--format` | `pdf`, `png` or `svg` |
+| `--rds-compression` | `gzip` or `none`. Set this on `run` even when exporting later. |
+
+## Inspect a project
+
+```bash
+cellsnake list -o study
+cellsnake config -o study --name baseline
+cellsnake config -o study --diff baseline fine
+cellsnake status -o study --verify
+cellsnake history -o study --name baseline
+```
+
+`list` marks the active name. `config` without a selection prints all resolved analyses. `--diff` takes two separate names. `status` checks saved settings, inputs and published products. `history` shows previous invocations, including failures. Omit `--name` to see all history.
+
+## Deliver results from cache
+
+```bash
+cellsnake export -o study --name baseline
+cellsnake report -o study --analyses baseline,fine
+cellsnake plot -o study --name baseline --genes S100A8,S100A9 --format png
+```
+
+These commands accept existing analysis selections, `--dry-run` and `--verify`. They require current results and relevant checkpoints. `plot` accepts a comma-separated list of feature IDs or unambiguous names. Its optional `--format` affects those plots only. See [results](results.md).
+
+## Manage storage
+
+```bash
+cellsnake cache info -o study
+cellsnake cache clean -o study --dry-run
+```
+
+Remove `--dry-run` only after reviewing the proposed removals. See [cache scope and recovery](reruns.md).

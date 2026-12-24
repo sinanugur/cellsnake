@@ -16,9 +16,9 @@ cellsnake run samples.csv -o project --cores 2
 
 The installer copies the runtime into a versioned directory and creates a command in the prefix's `bin` directory. It refuses an existing installation. To work directly from the checkout, activate the environment and use `export PATH="$PWD/bin:$PATH"` in place of the install step. Keep `bin/` and `cellsnake/` together. `environment.yml` lists the direct requirements for a new solve. Use the lock to reproduce the tested build. No submodule checkout or pip installation is required.
 
-Read the [tutorial](docs/v2/tutorial.md), [release notes and migration guide](docs/v2/release.md) and [benchmark results](docs/v2/benchmarks.md). The optional detector and Slurm plugin are outside the core environment.
+Read the [quickstart](docs/v2/tutorial.md), [installation guide](docs/v2/release.md), [migration guide](docs/v2/migration.md) and [benchmark results](docs/v2/benchmarks.md). Find every option in the [CLI reference](docs/v2/cli.md) and [configuration reference](docs/v2/configuration.md). The optional detector and Slurm plugin are outside the core environment.
 
-For a real-data example, see the [four-donor PBMC walkthrough](docs/v2/benchmarks.md). It includes a checksum-verified R download helper and measurements from the RC1 release on 22,203 cells.
+For a real-data example, see the [four-donor PBMC walkthrough](docs/v2/pbmc.md). It includes a checksum-verified R download helper and measurements from the RC1 release on 22,203 cells.
 
 ### Reproduce the small joint example
 

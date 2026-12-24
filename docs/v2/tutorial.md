@@ -1,8 +1,8 @@
-# A first CellSnake project
+# Quickstart
 
-Activate the installed environment and run the commands from the extracted distribution. The fixture has two captures with overlapping barcode names and reversed feature order. Each has 60 synthetic cells and 160 genes. Use it to inspect command behavior, file formats and reuse.
+[Install CellSnake](release.md), activate the environment and run the commands from the extracted distribution. The fixture has two captures with overlapping barcode names and reversed feature order. Each has 60 synthetic cells and 160 genes. Use it to inspect command behavior, file formats and reuse.
 
-The [four-donor benchmark](benchmarks.md) provides an alternative real-data example. For that example, use a separate project and the default filtering. The synthetic walkthrough below changes the QC settings.
+The [four-donor PBMC tutorial](pbmc.md) provides an alternative real-data example. For that example, use a separate project and the default filtering. The synthetic walkthrough below changes the QC settings.
 
 ## Review capture quality
 
@@ -22,6 +22,8 @@ cellsnake run -o study --name default --dry-run
 ```
 
 The synthetic example deliberately retains all nonempty cells so the expected total is 120. The primary partition is 0.5. Compare the alternate partitions in `results/default/report.html`. All three reuse the same graph. Only the primary labels determine the fast descriptive ranking.
+
+The baseline should write a complete `study/results/default/seurat.rds` containing 160 features and 120 cells. In the dry run, each numerical stage should show `0 scheduled`. If you see work scheduled, check [cache reuse](reruns.md).
 
 ## Compare strategies
 
@@ -53,7 +55,7 @@ table(obj$sample, Idents(obj))
 obj@misc$cellsnake$effective
 ```
 
-If scDblFinder is installed, try `cellsnake run -o study --name flagged --from default --doublets scdblfinder --until qc`. Tiny captures can give unreliable predictions. Review scores and expected-rate assumptions on suitable data before enabling removal.
+For doublet detection, use the [real PBMC captures](pbmc.md). Tiny synthetic captures can yield unreliable predictions.
 
 ## Inspect storage
 

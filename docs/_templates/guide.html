@@ -1,0 +1,13 @@
+<a class="brand" href="{{ pathto('index') }}">
+  <img src="{{ pathto('_static/cellsnake-logo-blue-small.png', 1) }}" alt="CellSnake">
+  <span>{{ release }}</span>
+</a>
+<form class="guide-search" action="{{ pathto('search') }}" method="get">
+  <input type="search" name="q" placeholder="Search the manual" aria-label="Search the manual">
+</form>
+{% set pages = toctree(maxdepth=1, includehidden=True, collapse=False) %}
+<nav class="chapters" aria-label="Chapters">{{ pages }}</nav>
+<details class="mobile-chapters">
+  <summary>Browse the manual</summary>
+  {{ pages }}
+</details>

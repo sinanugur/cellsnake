@@ -1,8 +1,10 @@
 # CellSnake 2.0.0rc2
 
-## Installation
+Use the locked environment for a first installation. **Linux x86-64** is the tested target. The command line and scientific stages run in R. Snakemake schedules work and brings its own Python dependencies. The release includes the workflow in the same tree.
 
-Use an extracted source archive on Linux x86-64. Verify the checksum beside the archive before extracting. The explicit core lock includes all runtime dependencies for the example, including HDF5 input. An internet connection or a populated Conda package cache is required for installation. Analysis and report viewing work offline.
+## Install with micromamba
+
+Start in the directory containing the archive and its checksum. If you already have the source checkout at RC2, start at the micromamba command from the repository root. The explicit core lock includes all runtime dependencies for the example, including HDF5 input. An internet connection or a populated Conda package cache is required for installation. Analysis and report viewing work offline.
 
 ```bash
 sha256sum -c cellsnake-2.0.0rc2.tar.gz.sha256
@@ -16,19 +18,32 @@ cellsnake doctor
 
 For development, add the checkout's `bin` directory to PATH instead of installing. To build the source archive from a checkout, run `Rscript --vanilla tools/release.R pack dist` with GNU tar and the core environment. The archive bundles the workflow, profiles, CLI, sample fixtures, tests, license and documentation.
 
-The [tutorial](tutorial.md) walks through a local analysis. The [measurement report](benchmarks.md) describes the fixture, results and limits.
+For Conda, use `conda create -y -n cellsnake2 --file locks/linux-64.txt` and `conda activate cellsnake2`, then run the same installer and doctor commands. The installer refuses to overwrite an existing installation. Choose a new prefix when upgrading.
 
-## Changes in RC2
+`cellsnake --version` should print `2.0.0rc2`. Check that `cellsnake doctor` reports **Core ready**. Missing optional packages are expected in this environment. Keep the source directory for the example inputs and helper scripts.
 
-Use `cellsnake run -o study --name default --rds-compression none` for an uncompressed RDS or select `gzip` for the default. The setting persists for deferred exports. Changes to compression reuse numerical stages. Allow extra disk space for uncompressed objects. The optional Wilcoxon worker reports the backend and flags the slow base R fallback. Missing or malformed cache receipts no longer qualify for reuse.
+Continue to the [quickstart](tutorial.md) or [migrate an older study](migration.md).
 
-For an RC1 project, run the named analysis again before using deferred delivery. RC2 refreshes publication records and invalidates affected Wilcoxon checkpoints. Use a new software prefix and keep your original environment for reproducing RC1 results.
+## Optional R packages
 
-## Local and cluster execution
+Run the following only in a separate, compatible environment that already contains CellSnake. Solving optional dependencies may change the pinned versions. Check the environment again before analysis.
+
+```bash
+micromamba install -c conda-forge -c bioconda bioconductor-scdblfinder
+cellsnake doctor
+```
+
+Presto accelerates optional Wilcoxon tests when available in the R library. Neither package is required for the default [workflow](workflow.md).
+
+## Slurm and local execution
 
 The default `--profile local` uses one core unless `--cores` is given. The CLI limits common numerical thread pools to one thread per job. A larger core budget lets independent stages run concurrently. Start with two cores on the example. Estimate memory from a representative subset before increasing concurrency, particularly for integration or independent analyses.
 
+### One allocation
+
 To use a single existing Slurm allocation, activate the environment on the allocated node and run `cellsnake run -o study --profile local --cores "$SLURM_CPUS_PER_TASK"` when the site sets that variable. This uses the existing CPU budget without submitting nested jobs. Reserve enough memory for publication in the calling R process.
+
+### One job per stage
 
 For separate jobs per stage, install the [Snakemake Slurm executor](https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html) and its jobstep helper into a copy of the locked environment. The add-on lock targets the exact core lock.
 
@@ -38,16 +53,14 @@ micromamba install -y -n cellsnake-slurm -f locks/slurm-addon-linux-64.txt
 micromamba activate cellsnake-slurm
 Rscript --vanilla tools/release.R install "$CONDA_PREFIX"
 cp -R cellsnake/profiles/slurm site-profile
-cellsnake run -o study --profile site-profile --jobs 2 --dry-run
+cellsnake run metadata.csv -o slurm-smoke --profile site-profile --jobs 2 --until qc --dry-run
 ```
 
 Set the site account, partition and resource limits in `site-profile/config.yaml`. The supplied Slurm profile starts with two concurrent jobs, one CPU, 8192 MiB and 60 minutes per job. These are editable starting values. Make the installation, inputs, project and environment visible at identical paths on every worker. The controller performs publication locally, so run it on a host suitable for loading Seurat objects. Use `--profile slurm` for the packaged defaults when your site supplies accounting settings. A CellSnake dry run previews cache misses without submitting. Removing `--dry-run` enables real execution. Execution controls do not alter analytical cache keys. Only use trusted [Snakemake profiles](https://snakemake.readthedocs.io/en/stable/executing/cli.html).
 
-## Optional detector and container
+## Docker
 
-Install `bioconductor-scdblfinder` in a separate compatible R environment if needed. This can change the dependency solution. Check `cellsnake doctor` before enabling it. The core lock excludes the detector and the Slurm add-on. The optional detector was tested separately with scDblFinder 1.16.0 during Phase 5.
-
-The Dockerfile uses the same core lock and performs a build-time capability check. The [micromamba base image](https://micromamba-docker.readthedocs.io/en/latest/quick_start.html) activates the environment at startup. Use a writable mounted directory for project files.
+The Dockerfile uses the same core lock and performs a build-time capability check. The [micromamba base image](https://micromamba-docker.readthedocs.io/en/latest/quick_start.html) activates the environment at startup. The example uses a read-only source mount and a disposable project inside the container. For a real analysis, mount a writable output directory and point `-o` there.
 
 ```bash
 docker build --platform linux/amd64 -t cellsnake:2.0.0rc2 .
@@ -55,9 +68,7 @@ docker run --rm --network none cellsnake:2.0.0rc2 cellsnake doctor
 docker run --rm --network none -v "$PWD:/work:ro" -w /work cellsnake:2.0.0rc2 cellsnake run metadata.csv -o /tmp/smoke --until qc
 ```
 
-## Migration and qualification
-
-Keep historical 0.x projects with their original environment. Start a fresh 2.0 project from cell-called matrices. Supply one row per capture in a new sample sheet, transfer relevant metadata and review QC decisions before running the joint workflow. Recreate parameter variants as named analyses. Legacy Python flags, old result folders and the external workflow submodule have been retired. Re-run earlier 2.0 alpha analyses to refresh publication records as needed.
+## Release checks
 
 RC1 passed a fresh locked installation, input-format checks, numerical workflows, repeatability tests and deferred delivery checks. The [real-data benchmark](benchmarks.md) used a single Slurm allocation with local execution. With RC2 the optional Slurm executor planned 11 numerical jobs in a dry run. A separate live smoke test submitted one synthetic import using the release Snakefile, a shared R 4.3.1 environment, Snakemake 9.13.6 and the two locked executor plugins. The job finished in seven seconds with one CPU, 4 GiB and a ten-minute limit. Matrix values, cell identifiers and the receipt passed verification. This test covers a single remote worker. A complete multi-job distributed analysis still needs validation.
 
