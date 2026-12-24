@@ -18,7 +18,20 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r docs/requirements.txt
-      - run: sphinx-build -W --keep-going -b html docs docs/_build/html
+      - run: sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
+      - name: Package the offline manual
+        if: github.event_name == 'push'
+        run: |
+          version=$(cat cellsnake/VERSION)
+          cd docs/_build
+          zip -qr "../../cellsnake-$version-manual.zip" html
+          unzip -tq "../../cellsnake-$version-manual.zip"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: cellsnake-manual
+          path: cellsnake-*-manual.zip
+          if-no-files-found: error
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -48,6 +61,14 @@ jobs:
           cellsnake doctor
           cellsnake run metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
           Rscript --vanilla tests/suite.R core
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: cellsnake-source
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -59,3 +80,40 @@ jobs:
           docker run --rm --network none cellsnake:check cellsnake doctor
           docker run --rm --network none -v "$PWD:/source:ro" -w /source cellsnake:check \
             cellsnake run metadata.csv -o /tmp/smoke --until qc
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0rc2'
+    needs: [documentation, linux, container]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cellsnake-*
+          merge-multiple: true
+          path: dist
+      - name: Verify tag and assets
+        run: |
+          version=$(cat cellsnake/VERSION)
+          test "$GITHUB_REF_NAME" = "v$version"
+          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          git for-each-ref --format='%(contents)' "$GITHUB_REF" > release-notes.md
+          test -s release-notes.md
+          cd dist
+          sha256sum -c "cellsnake-$version.tar.gz.sha256"
+          unzip -tq "cellsnake-$version-manual.zip"
+      - name: Publish the verified release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat cellsnake/VERSION)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "CellSnake $version" --notes-file release-notes.md \
+            "dist/cellsnake-$version.tar.gz" "dist/cellsnake-$version.tar.gz.sha256" \
+            "dist/cellsnake-$version-manual.zip"
