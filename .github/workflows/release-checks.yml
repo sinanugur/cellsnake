@@ -67,14 +67,6 @@ jobs:
           "$CONDA_PREFIX/bin/cellsnake" doctor --verbose
           "$CONDA_PREFIX/bin/cellsnake" run examples/metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
           Rscript --vanilla tests/suite.R core
-      - name: Test optional doublet detection on manual and release runs
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v2.')
-        shell: bash -el {0}
-        run: |
-          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
-          micromamba install -y -n cellsnake -c conda-forge -c bioconda bioconductor-scdblfinder
-          cellsnake doctor --verbose
-          Rscript --vanilla tests/suite.R doublets
       - uses: actions/upload-artifact@v4
         with:
           name: bioconda-recipe
@@ -88,6 +80,25 @@ jobs:
             dist/*.tar.gz
             dist/*.tar.gz.sha256
           if-no-files-found: error
+  doublets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: locks/linux-64.txt
+          environment-name: cellsnake
+          cache-downloads: true
+      - name: Test the optional detector in a separate environment
+        shell: bash -el {0}
+        run: |
+          Rscript --vanilla tools/release.R pack dist
+          tar -xzf dist/cellsnake-*.tar.gz -C dist
+          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
+          micromamba install -y -n cellsnake -c conda-forge -c bioconda bioconductor-scdblfinder
+          bin/cellsnake doctor --verbose
+          Rscript --vanilla tests/suite.R doublets
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -102,7 +113,7 @@ jobs:
   draft:
     # A version tag can prepare a draft. Publishing it is a separate decision.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v2.')
-    needs: [documentation, linux, container]
+    needs: [documentation, linux, doublets, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
