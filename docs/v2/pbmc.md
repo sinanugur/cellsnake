@@ -2,18 +2,18 @@
 
 **Do the same cells cluster together after donor integration?** In this example you will follow a donor-enriched cluster from QC through marker ranking, then compare two integration methods on the same retained cells.
 
-The figures and numbers below come from the first repetition of the **CellSnake 2.0.0rc1** benchmark. The commands use the RC2 CLI. Different software environments can change partitions and cluster labels. Use the tables from your own run when interpreting a cluster.
+The figures and numbers below come from the first repetition of the **CellSnake 2.0.0rc1** benchmark. The commands use the 2.0 CLI. Different software environments can change partitions and cluster labels. Use the tables from your own run when interpreting a cluster.
 
 ## 1. Download four filtered matrices
 
-Start in the extracted source directory with [CellSnake installed](release.md). Use a fresh `pbmc` project. Allow about 102 MiB for the inputs and several GiB for checkpoints, history and exported objects. The [benchmark](benchmarks.md) gives measured resource use.
+Start in a new directory with [CellSnake installed](release.md). Use a fresh `pbmc` project. Allow about 102 MiB for the inputs and several GiB for checkpoints, history and exported objects. The [benchmark](benchmarks.md) gives measured resource use.
 
 ```bash
-Rscript --vanilla tools/pbmc22k.R pbmc-input
+cellsnake example pbmc
 cellsnake run pbmc-input/samples.csv -o pbmc --name baseline --until qc --cores 4
 ```
 
-The R helper downloads four filtered HDF5 matrices, verifies SHA-256 checksums and creates `pbmc-input/samples.csv`. It reuses verified files. Each donor has one capture, so `sample` and `donor` define the same groups in this example.
+The example command downloads four filtered HDF5 matrices, verifies SHA-256 checksums and creates `pbmc-input/samples.csv`. It reuses verified files. Each donor has one capture, so `sample` and `donor` define the same groups in this example.
 
 ## 2. Investigate the largest QC loss
 

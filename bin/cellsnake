@@ -9,5 +9,10 @@ home <- file.path(dirname(dirname(entry)),"cellsnake")
 release <- readLines(file.path(home,"VERSION"),n=1L)
 for (module in c("config","inputs","cache","compare","publish","lifecycle","main"))
   source(file.path(home,"R",paste0(module,".R")))
-tryCatch(main(parse_cli(commandArgs(trailingOnly=TRUE))),
-         error=function(e) { message("cellsnake: ",conditionMessage(e)); quit(status=1L) })
+tryCatch({
+  options_cli <- parse_cli(commandArgs(trailingOnly=TRUE))
+  withCallingHandlers(main(options_cli),warning=function(w) {
+    if (!isTRUE(options_cli$verbose) && patch_warning(conditionMessage(w)))
+      invokeRestart("muffleWarning")
+  })
+}, error=function(e) { message("cellsnake: ",conditionMessage(e)); quit(status=1L) })

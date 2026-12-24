@@ -1,32 +1,41 @@
-# CellSnake 2.0.0rc2
+# CellSnake 2.0.0
 
-Use the locked environment for a first installation. **Linux x86-64** is the tested target. The command line and scientific stages run in R. Snakemake schedules work and brings its own Python dependencies. The release includes the workflow in the same tree.
+## Install on Linux
 
-## Install with micromamba
-
-Start in the directory containing the archive and its checksum. If you already have the source checkout at RC2, start at the micromamba command from the repository root. The explicit core lock includes all runtime dependencies for the example, including HDF5 input. An internet connection or a populated Conda package cache is required for installation. Analysis and report viewing work offline.
+Use **Linux x86-64** with Conda, Mamba or micromamba. Run this command from the CellSnake 2.0.0 source directory.
 
 ```bash
-sha256sum -c cellsnake-2.0.0rc2.tar.gz.sha256
-tar -xzf cellsnake-2.0.0rc2.tar.gz
-cd cellsnake-2.0.0rc2
-micromamba create -y -n cellsnake2 -f locks/linux-64.txt
-micromamba activate cellsnake2
-Rscript --vanilla tools/release.R install "$CONDA_PREFIX"
-cellsnake doctor
+./install
 ```
 
-For development, add the checkout's `bin` directory to PATH instead of installing. To build the source archive from a checkout, run `Rscript --vanilla tools/release.R pack dist` with GNU tar and the core environment. The archive bundles the workflow, profiles, CLI, sample fixtures, tests, license and documentation.
+If you have a source checkout, the same command works from the repository root. For a [release download](https://github.com/sinanugur/cellsnake/releases), choose the versioned CellSnake tarball and its checksum. Verify and unpack them before installing.
 
-For Conda, use `conda create -y -n cellsnake2 --file locks/linux-64.txt` and `conda activate cellsnake2`, then run the same installer and doctor commands. The installer refuses to overwrite an existing installation. Choose a new prefix when upgrading.
+```bash
+sha256sum -c cellsnake-2.0.0.tar.gz.sha256
+tar -xzf cellsnake-2.0.0.tar.gz
+cd cellsnake-2.0.0
+./install
+```
 
-`cellsnake --version` should print `2.0.0rc2`. Check that `cellsnake doctor` reports **Core ready**. Missing optional packages are expected in this environment. Keep the source directory for the example inputs and helper scripts.
+The installer uses the pinned dependencies in `locks/linux-64.txt`. It creates a private environment in `~/.local/share/cellsnake/2.0.0` and a command at `~/.local/bin/cellsnake`. The first installation needs network access or a populated package cache. Analysis, the synthetic example and reports work offline.
 
-Continue to the [quickstart](tutorial.md) or [migrate an older study](migration.md).
+If your shell cannot find the command, or finds an older one, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file and open a new terminal. Check `cellsnake --version` and continue to the [quickstart](tutorial.md).
+
+## Existing environments and upgrades
+
+The installer leaves existing commands and environments untouched. To keep several versions side by side, create and activate a separate environment. Use `./install --active` to install into that environment. Reactivate it whenever you want to use this copy.
+
+```bash
+conda create -n cellsnake-2.0.0 --file locks/linux-64.txt
+conda activate cellsnake-2.0.0
+./install --active
+```
+
+Use the [migration guide](migration.md) for existing studies. The Bioconda and Docker counters on GitHub include historical versions. Check the version before starting a new project.
 
 ## Optional R packages
 
-Run the following only in a separate, compatible environment that already contains CellSnake. Solving optional dependencies may change the pinned versions. Check the environment again before analysis.
+Use a separate, active micromamba environment with CellSnake installed as described above. Solving optional dependencies may change the pinned versions. Check the environment again before analysis.
 
 ```bash
 micromamba install -c conda-forge -c bioconda bioconductor-scdblfinder
@@ -51,9 +60,9 @@ For separate jobs per stage, install the [Snakemake Slurm executor](https://snak
 micromamba create -y -n cellsnake-slurm -f locks/linux-64.txt
 micromamba install -y -n cellsnake-slurm -f locks/slurm-addon-linux-64.txt
 micromamba activate cellsnake-slurm
-Rscript --vanilla tools/release.R install "$CONDA_PREFIX"
+./install --active
 cp -R cellsnake/profiles/slurm site-profile
-cellsnake run metadata.csv -o slurm-smoke --profile site-profile --jobs 2 --until qc --dry-run
+cellsnake run examples/metadata.csv -o slurm-smoke --profile site-profile --jobs 2 --until qc --dry-run
 ```
 
 Set the site account, partition and resource limits in `site-profile/config.yaml`. The supplied Slurm profile starts with two concurrent jobs, one CPU, 8192 MiB and 60 minutes per job. These are editable starting values. Make the installation, inputs, project and environment visible at identical paths on every worker. The controller performs publication locally, so run it on a host suitable for loading Seurat objects. Use `--profile slurm` for the packaged defaults when your site supplies accounting settings. A CellSnake dry run previews cache misses without submitting. Removing `--dry-run` enables real execution. Execution controls do not alter analytical cache keys. Only use trusted [Snakemake profiles](https://snakemake.readthedocs.io/en/stable/executing/cli.html).
@@ -63,21 +72,13 @@ Set the site account, partition and resource limits in `site-profile/config.yaml
 The Dockerfile uses the same core lock and performs a build-time capability check. The [micromamba base image](https://micromamba-docker.readthedocs.io/en/latest/quick_start.html) activates the environment at startup. The example uses a read-only source mount and a disposable project inside the container. For a real analysis, mount a writable output directory and point `-o` there.
 
 ```bash
-docker build --platform linux/amd64 -t cellsnake:2.0.0rc2 .
-docker run --rm --network none cellsnake:2.0.0rc2 cellsnake doctor
-docker run --rm --network none -v "$PWD:/work:ro" -w /work cellsnake:2.0.0rc2 cellsnake run metadata.csv -o /tmp/smoke --until qc
+docker build --platform linux/amd64 -t cellsnake:2.0.0 .
+docker run --rm --network none cellsnake:2.0.0 cellsnake doctor
+docker run --rm --network none -v "$PWD:/work:ro" -w /work cellsnake:2.0.0 cellsnake run examples/metadata.csv -o /tmp/smoke --until qc
 ```
 
-## Release checks
+## Validation history
 
 RC1 passed a fresh locked installation, input-format checks, numerical workflows, repeatability tests and deferred delivery checks. The [real-data benchmark](benchmarks.md) used a single Slurm allocation with local execution. With RC2 the optional Slurm executor planned 11 numerical jobs in a dry run. A separate live smoke test submitted one synthetic import using the release Snakefile, a shared R 4.3.1 environment, Snakemake 9.13.6 and the two locked executor plugins. The job finished in seven seconds with one CPU, 4 GiB and a ten-minute limit. Matrix values, cell identifiers and the receipt passed verification. This test covers a single remote worker. A complete multi-job distributed analysis still needs validation.
 
-RC2 adds offline regression checks for cache damage, compression, backend messages and recovery. Two source builds produced the same SHA-256. The extracted archive installed in a fresh prefix and ran the QC fixture, including an unchanged rerun. Bounded checks also covered Matrix Market, HDF5 and RDS input, interrupted publication, locking, stale outputs, deferred uncompressed export, a copied gzip Seurat object and Wilcoxon comparisons with Seurat using both base R and Presto. These local checks used the existing Linux core environment with optional libraries added separately and compatible synthetic checkpoints for delivery and marker tests. Full cold core and optional detector suites remain to be run on RC2. Run the complete suites on a compute host from the extracted release.
-
-```bash
-Rscript --vanilla tests/suite.R core
-# In an environment with the optional detector
-Rscript --vanilla tests/suite.R doublets
-```
-
-The repository CI workflow tests a clean locked installation, builds the archive twice, compares the two builds, runs the core suite from an extracted archive, and builds and tests the container. Until verified separately, treat the Docker image and distributed Slurm executor as experimental. Evaluate QC and marker choices for each study.
+[RC2 release checks](https://github.com/sinanugur/cellsnake/actions/runs/51682958451) passed the clean Linux installation, reproducible archive build, core suite from the extracted archive, documentation build and offline Docker QC example. The core suite covers input formats, joint and independent analysis, integration, Wilcoxon testing, reruns and recovery. The optional scDblFinder suite still needs verification on the release build. Treat distributed Slurm execution as experimental.

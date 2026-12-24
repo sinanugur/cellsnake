@@ -6,7 +6,7 @@ The four filtered 10x Genomics Chromium GEM-X 3′ v4 matrices contained 22,203 
 
 Use the [four-donor tutorial](pbmc.md) to download the same inputs, review QC and compare UMAPs. The timings below start after download and exclude scheduler queue time.
 
-These measurements used **2.0.0rc1** and its default gzip export. They establish a reference for RC2. No speedup is assumed for the new uncompressed mode. Snakemake ran locally inside one Slurm allocation with eight CPUs and 64 GiB, with one BLAS thread per worker. Each repetition used separate projects for one donor, two growing to four donors and four donors from scratch. Filesystem caches remained enabled. The table shows medians of three completed repetitions each. Timings include command startup and publication. Peak memory sums worker and controller RSS samples taken about once per second. Shared pages may count twice and brief spikes may be missed.
+These measurements used **2.0.0rc1** and its default gzip export. They establish a reference for 2.0. No speedup is assumed for the new uncompressed mode. Snakemake ran locally inside one Slurm allocation with eight CPUs and 64 GiB, with one BLAS thread per worker. Each repetition used separate projects for one donor, two growing to four donors and four donors from scratch. Filesystem caches remained enabled. The table shows medians of three completed repetitions each. Timings include command startup and publication. Peak memory sums worker and controller RSS samples taken about once per second. Shared pages may count twice and brief spikes may be missed.
 
 | Scenario | Seconds | Peak GiB |
 |---|---:|---:|
@@ -56,7 +56,7 @@ These measurements show the fixed costs of a small workflow and the work reused 
 
 ### Method
 
-Three fresh projects used the deterministic `tests/fixtures/joint.R` generator with seed 42. Each had 120 cells in two captures and 160 genes with 12,559 nonzero counts across 19,200 entries. The run used no biological filtering, 100 variable features, 20 PCs, ten dimensions and resolution 0.5. Each project had its own new cache. OS caches were left in place.
+Three fresh projects used the deterministic `cellsnake example` generator with seed 42. Each had 120 cells in two captures and 160 genes with 12,559 nonzero counts across 19,200 entries. The run used no biological filtering, 100 variable features, 20 PCs, ten dimensions and resolution 0.5. Each project had its own new cache. OS caches were left in place.
 
 Timings preceded the final fix for spaces in the installation path. That fix changes the worker file digest, so existing worker caches are rebuilt once. The Linux x86-64 host used AMD EPYC 7702 CPUs and local XFS scratch. The local Snakemake profile had two cores and one numerical thread per job. The explicit lock supplied R 4.3.1, Seurat 5.1.0, Matrix 1.6.5 and Snakemake 9.13.6. Wilcoxon used R's stats backend. The 324-package environment occupied about 1.58 GiB of allocated disk space excluding the package cache. R printed build-version warnings for packages built under R 4.3.3.
 

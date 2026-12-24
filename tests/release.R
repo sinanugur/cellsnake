@@ -4,11 +4,29 @@ source(file.path(home,"R/config.R"))
 release <- readLines(file.path(home,"VERSION"))
 stopifnot(length(release)==1L,identical(yaml::read_yaml("CITATION.cff")$version,release),
           any(grepl(paste0('version="',release,'"'),readLines("Dockerfile"),fixed=TRUE)),
-          file.access("bin/cellsnake",1)==0L,
+          all(file.access(c("install","bin/cellsnake"),1)==0L),
+          system2("bash",c("-n","install"))==0L,
           identical(system2("bin/cellsnake","--version",stdout=TRUE),release))
 stopifnot(identical(readLines("CHANGELOG.md",n=1L),paste("# CellSnake",release)),
           identical(readLines("docs/v2/release.md",n=1L),paste("# CellSnake",release)),
-          all(file.exists(c("tests/suite.R","tools/pbmc22k.R","docs/v2/benchmarks.md"))))
+          all(file.exists(c("tests/suite.R","cellsnake/R/examples.R","docs/v2/benchmarks.md",
+                            "examples/config.yaml","examples/metadata.csv","docs/_static/cellsnake-logo-blue-small.png"))))
+sheet <- read.csv("examples/metadata.csv")
+stopifnot(all(dir.exists(file.path("examples",sheet$path))))
+stopifnot(identical(parse_cli("example")$command,"example"),
+          isTRUE(parse_cli(c("doctor","--verbose"))$verbose))
+demo <- tempfile("demo inputs ")
+stopifnot(system2("bin/cellsnake",c("example","-o",shQuote(demo)))==0L,
+          all(file.exists(file.path(demo,c("A","B"),"matrix.mtx"))))
+before <- readLines(file.path(demo,"A/matrix.mtx"))
+stopifnot(system2("bin/cellsnake",c("example","-o",shQuote(demo)),stderr=FALSE)!=0L,
+          identical(before,readLines(file.path(demo,"A/matrix.mtx"))))
+overview <- system2("bin/cellsnake","--help",stdout=TRUE)
+options_help <- system2("bin/cellsnake",c("run","--help"),stdout=TRUE)
+stopifnot(any(grepl("cellsnake run data/ -o study",overview,fixed=TRUE)),
+          any(grepl("cellsnake run --help",overview,fixed=TRUE)),
+          any(grepl("--integrate",options_help,fixed=TRUE)),
+          any(grepl("--until qc",options_help,fixed=TRUE)))
 core <- readLines("locks/linux-64.txt")
 addon <- readLines("locks/slurm-addon-linux-64.txt")
 for (lock in list(core,addon)) {

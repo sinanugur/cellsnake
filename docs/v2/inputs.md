@@ -37,7 +37,11 @@ cellsnake run samples.csv -o study --until qc --dry-run
 cellsnake run samples.csv -o study --until qc
 ```
 
-The dry run checks paths and plans work. Inspect the real run's `study/results/qc/summary.tsv` for retention and warnings. For a runnable small sheet, substitute the bundled `metadata.csv` and use `--until qc` only. That fixture has just eight barcodes.
+The dry run checks paths and plans work. Inspect the real run's `study/results/qc/summary.tsv` for retention and warnings. To compare two QC settings from the source directory, try the bundled eight-barcode example. These matrices are only suitable for QC.
+
+```bash
+cellsnake run examples/metadata.csv -c examples/config.yaml -o small --all-analyses --until qc
+```
 
 ## Discover captures automatically
 

@@ -1,4 +1,4 @@
-# Rscript --vanilla tests/verify_phase4.R <results>
+# Rscript --vanilla tests/verify_multisample.R <results>
 # Requires only the published synthetic comparison and Seurat, without project state.
 suppressPackageStartupMessages(library(Seurat))
 root <- normalizePath(commandArgs(trailingOnly=TRUE)[1],mustWork=TRUE)

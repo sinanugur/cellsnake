@@ -13,9 +13,9 @@ test <- function(script,...) {
 project <- function(name) file.path(root,name)
 if (args=="core") {
   for (name in c("release","unit","lifecycle")) test(name)
-  for (mode in c("qc","formats","joint","rerun","phase4","wilcox"))
+  for (mode in c("qc","formats","joint","rerun","multisample","wilcox"))
     test("integration",mode,project(if (mode %in% c("rerun","wilcox")) "joint" else mode))
-  test("lifecycle_cli","prepare",project("life"),project("phase4"))
+  test("lifecycle_cli","prepare",project("life"),project("multisample"))
   for (mode in c("deliver","recover","stale")) test("lifecycle_cli",mode,project("life"))
 } else test("integration","doublets",project("doublets"))
 cat("\nCellSnake",args,"suite passed\n")

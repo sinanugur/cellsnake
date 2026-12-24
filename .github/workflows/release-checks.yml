@@ -48,6 +48,7 @@ jobs:
           Rscript --vanilla tools/release.R pack dist
           Rscript --vanilla tools/release.R pack second
           cmp dist/*.tar.gz second/*.tar.gz
+          cmp dist/bioconda/meta.yaml second/bioconda/meta.yaml
           cd dist
           sha256sum -c *.sha256
           tar -xzf cellsnake-*.tar.gz
@@ -57,10 +58,28 @@ jobs:
         shell: bash -el {0}
         run: |
           cd "dist/cellsnake-$(cat cellsnake/VERSION)"
-          Rscript --vanilla tools/release.R install "$CONDA_PREFIX"
-          cellsnake doctor
-          cellsnake run metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
+          ./install
+          "$HOME/.local/bin/cellsnake" doctor
+          "$HOME/.local/bin/cellsnake" example -o "$RUNNER_TEMP/demo-input"
+          "$HOME/.local/bin/cellsnake" run "$RUNNER_TEMP/demo-input" -o "$RUNNER_TEMP/demo"
+          test -s "$RUNNER_TEMP/demo/results/default/seurat.rds"
+          ./install --active
+          "$CONDA_PREFIX/bin/cellsnake" doctor --verbose
+          "$CONDA_PREFIX/bin/cellsnake" run examples/metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
           Rscript --vanilla tests/suite.R core
+      - name: Test optional doublet detection on manual and release runs
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v2.')
+        shell: bash -el {0}
+        run: |
+          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
+          micromamba install -y -n cellsnake -c conda-forge -c bioconda bioconductor-scdblfinder
+          cellsnake doctor --verbose
+          Rscript --vanilla tests/suite.R doublets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bioconda-recipe
+          path: dist/bioconda/meta.yaml
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
@@ -79,25 +98,19 @@ jobs:
           docker build -t cellsnake:check .
           docker run --rm --network none cellsnake:check cellsnake doctor
           docker run --rm --network none -v "$PWD:/source:ro" -w /source cellsnake:check \
-            cellsnake run metadata.csv -o /tmp/smoke --until qc
-  prerelease:
-    # Retry publication from the workflow-only fix immediately after the RC2 commit.
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/cellsnake-2.0' &&
-      github.event.before == 'b90b587c673d9ce5cbea7ca790e62788c6e4720b'
+            cellsnake run examples/metadata.csv -o /tmp/smoke --until qc
+  draft:
+    # A version tag can prepare a draft. Publishing it is a separate decision.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v2.')
     needs: [documentation, linux, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
-    env:
-      RELEASE_TAG: v2.0.0rc2
-      RELEASE_COMMIT: ${{ github.event.before }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # Checking out the commit preserves the annotated tag and its notes.
+          # Fetch by commit to preserve the original annotated tag.
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
@@ -109,23 +122,22 @@ jobs:
       - name: Verify tag and assets
         run: |
           version=$(cat cellsnake/VERSION)
-          test "$RELEASE_TAG" = "v$version"
-          ref="refs/tags/$RELEASE_TAG"
+          test "$GITHUB_REF_NAME" = "v$version"
+          ref="refs/tags/v$version"
           test "$(git cat-file -t "$ref")" = tag
-          test "$(git rev-parse "$ref^{commit}")" = "$RELEASE_COMMIT"
-          git diff --exit-code "$RELEASE_COMMIT" HEAD -- . ':(exclude).github/workflows/release-checks.yml'
+          test "$(git rev-parse "$ref^{commit}")" = "$(git rev-parse HEAD)"
           git for-each-ref --format='%(contents)' "$ref" > release-notes.md
           test -s release-notes.md
           cd dist
           sha256sum -c "cellsnake-$version.tar.gz.sha256"
-          echo "bf0c90a699951b3d466a8d0f0a794ed9b3335d84221405b5fb72d7780e54319d  cellsnake-$version.tar.gz" | sha256sum -c -
           unzip -tq "cellsnake-$version-manual.zip"
-      - name: Publish the verified release candidate
+      - name: Prepare a GitHub release for review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat cellsnake/VERSION)
-          gh release create "$RELEASE_TAG" --verify-tag --prerelease --latest=false \
-            --title "CellSnake $version" --notes-file release-notes.md \
-            "dist/cellsnake-$version.tar.gz" "dist/cellsnake-$version.tar.gz.sha256" \
-            "dist/cellsnake-$version-manual.zip"
+          flags=(--verify-tag --draft)
+          if [[ "$version" == *rc* ]]; then flags+=(--prerelease); fi
+          gh release create "v$version" "${flags[@]}" --title "CellSnake $version" \
+            --notes-file release-notes.md "dist/cellsnake-$version.tar.gz" \
+            "dist/cellsnake-$version.tar.gz.sha256" "dist/cellsnake-$version-manual.zip"

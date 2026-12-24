@@ -171,13 +171,71 @@ make_plan <- function(samples, configs, previous, joint, runtime) {
   list(jobs=jobs,branches=branches,sources=sources)
 }
 
+# The Linux lock contains packages built with different R patch versions.
+# Keep warnings about other R series, package versions and scientific results.
+patch_warning <- function(line) {
+  series <- paste(R.version$major,sub("[.].*$","",R.version$minor),sep=".")
+  grepl("package .* was built under R version",line) &&
+    grepl(paste0("under R version ",series,"."),line,fixed=TRUE)
+}
+
+# Stream the scheduler output to disk. Only show the first start of each stage
+# and actionable diagnostics unless the user asks for the complete log.
+run_scheduler <- function(args, run, verbose) {
+  labels <- c(import="Reading counts",metrics="Measuring cell quality",decide="Filtering cells",
+              doublets="Detecting doublets",doublet_qc="Applying doublet settings",
+              preprocess="Normalizing counts and computing PCA",integration="Integrating samples",
+              neighbors="Building the neighbor graph",embedding="Computing UMAP",
+              cluster="Clustering cells",markers="Ranking markers",wilcox="Testing markers")
+  path <- file.path(run,"snakemake.log")
+  log <- file(path,"wt")
+  on.exit(close(log))
+  # Every user-supplied argument is quoted once, including paths with spaces.
+  stream <- pipe(paste("snakemake",paste(shQuote(args),collapse=" "),"2>&1"),"r")
+  on.exit(if (!is.null(stream)) close(stream),add=TRUE)
+  seen <- character()
+  detail <- NULL
+  warning_body <- FALSE
+  repeat {
+    line <- readLines(stream,n=1L,warn=FALSE)
+    if (!length(line)) break
+    writeLines(line,log)
+    if (verbose) message(line)
+    if (grepl("^Error(:| in )",line) && is.null(detail)) detail <- line
+    if (verbose) next
+    # R prints deferred warnings on the following line, sometimes numbered.
+    if (warning_body || grepl("^(Warning:|Wilcoxon backend:|[0-9]+: )",line)) {
+      if (!patch_warning(line)) message(line)
+    }
+    warning_body <- grepl("^Warning messages?:$",line)
+    if (!grepl("^Job [0-9]+: CellSnake · ",line)) next
+    stage <- strsplit(line," · ",fixed=TRUE)[[1]][2]
+    if (stage %in% names(labels) && !stage %in% seen) {
+      message("  ",labels[[stage]])
+      seen <- c(seen,stage)
+      flush(log)
+    }
+  }
+  status <- close(stream)
+  stream <- NULL
+  if (status != 0L) fail(fallback(detail,"Snakemake failed."),"\nSee ",normalizePath(path))
+}
+
 schedule <- function(plan, run, opt) {
   jobs <- plan$jobs
   targets <- vapply(jobs,"[[","","dest")
   valid <- vapply(targets,current,logical(1),verify=isTRUE(opt$verify))
-  for (stage in unique(vapply(jobs,"[[","","stage"))) {
-    hits <- valid[vapply(jobs,"[[","","stage") == stage]
-    message(stage, ": ",sum(hits)," cached, ",sum(!hits)," scheduled")
+  verbose <- isTRUE(opt$verbose)
+  if (verbose || isTRUE(opt[["dry-run"]])) {
+    stages <- vapply(jobs,"[[","","stage")
+    for (stage in unique(stages)) {
+      hits <- valid[stages == stage]
+      message(stage, ": ",sum(hits)," cached, ",sum(!hits)," scheduled")
+    }
+  } else if (all(valid)) {
+    message("All numerical results are up to date")
+  } else if (any(valid)) {
+    message("Reusing ",sum(valid)," of ",length(valid)," computations")
   }
   if (!is.null(run)) saveRDS(valid,file.path(run,"schedule.rds"))
   if (isTRUE(opt[["dry-run"]]) || all(valid)) return(invisible(NULL))
@@ -191,13 +249,13 @@ schedule <- function(plan, run, opt) {
                    inputs=lapply(jobs,function(job) as.list(unname(job$inputs))))
   file <- file.path(run,"dag.json")
   jsonlite::write_json(manifest,file,auto_unbox=TRUE)
-  args <- c("--snakefile",shQuote(file.path(home,"workflow","Snakefile")),
-            "--profile",shQuote(opt$profile),
+  args <- c("--snakefile",file.path(home,"workflow","Snakefile"),
+            "--profile",opt$profile,
             if (!is.null(opt$cores)) c("--cores",opt$cores),
             if (!is.null(opt$jobs)) c("--jobs",opt$jobs),
-            "--rerun-incomplete","--configfile",
-            shQuote(file),if (isTRUE(opt$verbose)) "--printshellcmds" else c("--quiet","rules","reason","host"))
-  if (system2("snakemake",args) != 0L) fail("Snakemake failed. See the stage error above.")
+            "--rerun-incomplete","--configfile",file,"--nocolor",
+            if (verbose) "--printshellcmds")
+  run_scheduler(args,run,verbose)
   for (f in names(plan$sources))
     if (!identical(plan$sources[[f]]$stat,stamp(f))) fail("Input changed during execution: ",f)
 }

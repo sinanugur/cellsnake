@@ -1,4 +1,4 @@
-# Example CellSnake 2.0 project. Paths are relative to the project.
+# Tiny QC example only. Use examples/metadata.csv with --all-analyses --until qc.
 version: 2
 project:
   samples: samples.csv
@@ -12,5 +12,5 @@ analyses:
     extends: baseline
     qc:
       mode: fixed
-      min_features: 200
-      max_mito: 15
+      min_features: 2
+      max_mito: 30

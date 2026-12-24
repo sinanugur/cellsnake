@@ -33,7 +33,7 @@ qc_report <- function(path, decisions) {
     dir.create(dest)
     if (!all(file.copy(file.path(src,c("summary.json","cells.tsv.gz")),dest))) fail("QC copy failed")
     note <- paste(info$warnings,collapse=" ")
-    message(id,": retained ",info$retained,"/",info$input,". ",note)
+    if (nzchar(note)) message("QC warning for ",id," · ",note)
     rows[[id]] <- data.frame(sample=id,input=info$input,retained=info$retained,removed=info$removed,
                               retention_pct=round(100*info$retained/info$input,1),warnings=note)
     if (!is.null(info$doublets)) {
@@ -53,6 +53,7 @@ qc_report <- function(path, decisions) {
                        sprintf('<a href="%s/cells.tsv.gz">Cell decisions</a> · <a href="%s/summary.json">Full metrics</a></section>',id,id))
   }
   summary <- do.call(rbind,rows)
+  message("QC retained ",sum(summary$retained)," of ",sum(summary$input)," cells")
   tsv(summary,file.path(path,"summary.tsv"))
   html(file.path(path,"report.html"),"Sample quality",
        c(sprintf('<strong>%d of %d cells retained</strong> · <a href="summary.tsv">Download summary</a>',
@@ -320,6 +321,7 @@ publish <- function(plan, selection, samples, state, tx, opt, runtime) {
     if (is.null(parent) && file.exists(stamp) && identical(readLines(stamp),key) &&
         file.exists(file.path(target,"report.html"))) next
     stage <- if (is.null(parent)) tempfile("qc-",run) else file.path(parent,"qc")
+    if (!shared) message("QC for ",basename(dirname(target)))
     qc_report(stage,qc[[target]])
     writeLines(key,file.path(stage,".cellsnake-qc"))
     if (is.null(parent)) staged[[target]] <- stage
@@ -330,11 +332,30 @@ publish <- function(plan, selection, samples, state, tx, opt, runtime) {
         file.exists(file.path(old,".cellsnake-qc"))) install_product(tx,NULL,old)
   }
   project_index(selection$doc,plan,samples,names(qc),tx)
-  if (file.exists("results/index.html")) message("Comparison: ",normalizePath("results/index.html"))
   state$published <- names(qc)
   if (opt$command=="run") state$active <- selection$active
   state$sources <- plan$sources
-  for (target in c(names(qc),if (is.null(opt$until)) file.path("results",names(plan$branches))))
-    message("Results: ",normalizePath(target))
   state
+}
+
+# Only announce committed outputs. QC-only runs can have an older analysis on disk.
+show_results <- function(analyses, qc, full) {
+  message(if (full) "Analysis complete" else "QC complete")
+  if (!full) {
+    for (folder in intersect(qc,c("results/qc",file.path("results",analyses,"qc"))))
+      message("QC report  ",normalizePath(file.path(folder,"report.html")))
+    return(invisible(NULL))
+  }
+  index <- if (file.exists("results/index.html")) "results/index.html" else "results/comparison.tsv"
+  message("Results    ",normalizePath(index))
+  for (name in analyses) {
+    path <- file.path("results",name)
+    rows <- publication(name)$rows
+    units <- published_units(path,rows)
+    for (i in seq_along(units)) {
+      message("  ",name,if (nzchar(rows$sample[i])) paste0("/",rows$sample[i]),"    ",
+              rows$cells[i]," cells, ",rows$clusters[i]," clusters")
+      if (rows$export[i]) message("  Seurat   ",normalizePath(file.path(units[i],"seurat.rds")))
+    }
+  }
 }

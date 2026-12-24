@@ -1,8 +1,10 @@
 # CLI reference
 
-Run `cellsnake --help` for the installed command summary, `cellsnake --version` for the release, and `cellsnake doctor` to check the environment. Use `-o DIR` or `--outdir DIR` on project commands. The default is the working directory.
+Run `cellsnake --help` for a quick start and `cellsnake run --help` for analysis options. Use `cellsnake --version` for the release and `cellsnake doctor` to check the environment. Add `--verbose` to `doctor` for package versions. Project commands accept `-o DIR` or `--outdir DIR`. The default is the working directory.
 
 ## Create and run
+
+For practice, `cellsnake example` creates two synthetic samples in a new `demo-input/` directory offline. `cellsnake example pbmc` downloads four [PBMC matrices](pbmc.md) to `pbmc-input/` and verifies their checksums. Use `-o DIR` to choose a different destination.
 
 ```text
 cellsnake init [INPUT] [-o DIR] [-c FILE] [--full]
@@ -32,7 +34,7 @@ Choose one of `--name`, `--analyses` and `--all-analyses`. Without a selection, 
 | `--jobs N` | Snakemake limit on simultaneous jobs. |
 | `--dry-run` | Preview cached and scheduled work without writing project changes or submitting jobs. |
 | `--verify` | Rehash inputs and verify numerical cache files when evaluating the run. |
-| `--verbose` | Show more Snakemake output including shell commands. |
+| `--verbose` | Show input paths, per-stage cache counts and the scheduler log with shell commands. |
 | `--no-export`, `--no-report` | Skip the Seurat export or analysis report for this invocation. QC still has its own report. |
 
 ### Saved settings for a single analysis

@@ -48,7 +48,7 @@ absolute <- function(path, base) {
   if (startsWith(path, "/")) path else file.path(base,path)
 }
 
-read_samples <- function(sheet, source) {
+read_samples <- function(sheet, source, verbose=FALSE) {
   if (file.exists(sheet)) {
     tab <- read.csv(sheet, check.names = FALSE, colClasses = "character", na.strings = character(),
                     fill = FALSE, row.names = NULL, fileEncoding = "UTF-8-BOM")
@@ -77,7 +77,8 @@ read_samples <- function(sheet, source) {
       tab$path[i] <- paths[[id]]
     }
   }
-  if (!nrow(tab)) fail("Missing or empty sample sheet: ",sheet)
+  if (!nrow(tab)) fail("Missing or empty sample sheet: ",sheet,
+                       ". Start with cellsnake run data/ -o study.")
   metadata <- tab[setdiff(names(tab), c("path",qc_columns))]
   # Appending discoveries and rereading CSV encode automatic row names differently.
   # Normalize before hashing to keep the first rerun and deferred exports stable.
@@ -90,7 +91,7 @@ read_samples <- function(sheet, source) {
     input <- bundle(path)
     if (is.null(input)) fail("Missing or unsupported matrix ", path)
     input$files <- normalizePath(input$files,mustWork=TRUE)
-    message(id, if (id %in% added) " (new)" else "", ": ", input$files[1])
+    if (verbose) message(id, if (id %in% added) " (new)" else "", ": ", input$files[1])
     override <- list()
     for (col in qc_columns) {
       field <- substring(col,4)

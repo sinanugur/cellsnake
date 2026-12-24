@@ -1,3 +1,12 @@
+# CellSnake 2.0.0
+
+CellSnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seurat v5 analysis, marker tables, offline reports and portable Seurat objects. Start a new project for 0.x data.
+
+- Run `./install` from the extracted Linux distribution to set up the pinned environment and user command.
+- Start with `cellsnake run data/ -o study`. Resume with `cellsnake run -o study` or use a new name to compare settings.
+- Follow progress and see result paths in the terminal. Use `--verbose` for scheduler details and `--dry-run` to preview cache reuse.
+- Use `cellsnake example` for a small offline dataset or `cellsnake example pbmc` for the four-donor tutorial. Find sample sheets and settings under `examples/`.
+
 # CellSnake 2.0.0rc2
 
 - Configure gzip or uncompressed Seurat exports per analysis with `--rds-compression`. Gzip remains the default. Changing compression reuses numerical checkpoints.

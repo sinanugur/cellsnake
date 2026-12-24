@@ -12,7 +12,7 @@ project <- file.path(root,"project")
 cli <- normalizePath("bin/cellsnake",mustWork=TRUE)
 if (scenario=="cold") {
   if (dir.exists(data) || dir.exists(project)) stop("Choose a fresh replicate")
-  stopifnot(system2("Rscript",c("--vanilla","tests/fixtures/joint.R",shQuote(data)))==0L)
+  stopifnot(system2("bin/cellsnake",c("example","-o",shQuote(data)))==0L)
 } else if (!file.exists(file.path(project,"results/default/seurat.rds"))) stop("Run cold first")
 if (scenario=="add_sample") {
   dest <- file.path(data,"C")

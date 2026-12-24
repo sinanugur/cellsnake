@@ -1,5 +1,7 @@
 # Add mixed profiles and a zero-count barcode to each synthetic capture.
-source("tests/fixtures/joint.R")
+args <- commandArgs(TRUE)
+source("cellsnake/R/examples.R")
+demo_counts(args[1])
 for (sample in c("A","B")) {
   path <- file.path(args[1],sample)
   file <- file.path(path,"matrix.mtx")

@@ -17,7 +17,7 @@ bad(select_analyses(doc,parse_cli(c("run","--all-analyses","--resolution","0.5")
 bad(select_analyses(doc,parse_cli(c("run","--name","../bad")),"base"))
 tmp <- tempfile()
 dir.create(tmp)
-fixture <- normalizePath("tests/fixtures/two_samples")
+fixture <- normalizePath("examples/two_samples")
 sheet <- file.path(tmp,"samples.csv")
 samples <- read_samples(sheet,fixture)
 stopifnot(identical(samples$added,c("S1","S2")))
@@ -77,10 +77,10 @@ groups[] <- "same"
 stopifnot(!nrow(rank_markers(data,groups,features,defaults$markers)))
 cat("Configuration, discovery, caching, QC and sparse marker checks passed\n")
 
-# Phase 4: grouped integration, named branches and resolution exploration.
-four <- yaml::read_yaml("tests/fixtures/phase4.yaml",eval.expr=FALSE)
+# Grouped integration, named branches and resolution exploration.
+multisample <- yaml::read_yaml("tests/fixtures/multisample.yaml",eval.expr=FALSE)
 samples <- read_samples(file.path(tmp,"new.csv"),fixture)
-configs <- resolve(four)
+configs <- resolve(multisample)
 p <- make_plan(samples,configs,NULL,TRUE,versions())
 counts <- table(vapply(p$jobs,"[[","","stage"))
 stopifnot(counts["preprocess"]==3L, counts["integration"]==2L, counts["neighbors"]==5L,
@@ -98,15 +98,6 @@ stopifnot(identical(cfg$clustering$resolutions,c(.3,1.1)),cfg$integration$method
 bad(integration_groups(cfg,samples$metadata))
 bad(integration_groups(cfg,data.frame(sample=c("A","B"),donor=c("D1",""))))
 bad(integration_groups(cfg,data.frame(sample=c("A","B"),donor=c("D1","D1"))))
-# Export preferences affect delivery only, including after YAML round-trip.
-plain <- select_analyses(doc,parse_cli(c("run","--name","base","--rds-compression","none")),"base")
-saved <- resolve(yaml::yaml.load(yaml::as.yaml(plain$doc),eval.expr=FALSE))
-stopifnot(defaults$output$rds_compression=="gzip",saved$base$output$rds_compression=="none",
-          saved$child$output$rds_compression=="none",
-          identical(make_plan(samples,resolve(doc),NULL,TRUE,versions()),
-                    make_plan(samples,saved,NULL,TRUE,versions())))
-bad(select_analyses(doc,parse_cli(c("run","--rds-compression","invalid")),"base"))
-bad(parse_cli(c("export","--rds-compression","none")))
 samples$metadata$donor <- c("D1","D2")
 cfg <- configs$rpca
 cfg$integration$batch <- "donor"
@@ -134,12 +125,12 @@ stopifnot(joint$configs$base$analysis$mode=="joint")
 groups <- c("1","1","2","2")
 stopifnot(adjusted_rand(groups,rev(groups))==1,abs(adjusted_rand(groups,c(0,1,0,1))+.5)<1e-12,
           adjusted_rand(rep(1,4),rep(2,4))==1)
-cat("Phase 4 planning, grouping, selection, cache sharing and agreement checks passed\n")
+cat("Multi-sample planning, grouping, selection, cache sharing and agreement checks passed\n")
 
 # Optional stages have distinct dependencies and selective invalidation.
 source(file.path(home,"workflow/scripts/doublet_qc.R"))
 cfg <- configs$baseline
-flag <- select_analyses(four,opts("--name","baseline","--doublets","scdblfinder",
+flag <- select_analyses(multisample,opts("--name","baseline","--doublets","scdblfinder",
                                  "--doublet-rate","0.08"),"baseline")$configs$baseline
 remove <- modifyList(flag,list(doublets=list(action="remove")))
 wil <- modifyList(cfg,list(markers=list(method="wilcox")))

@@ -8,6 +8,7 @@ extensions = ["myst_parser"]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 include_patterns = ["index.rst", "v2/*.md"]
 myst_heading_anchors = 3
+html_favicon = "_static/cellsnake-logo.png"
 html_theme = "alabaster"
 html_title = f"CellSnake {release}"
 html_static_path = ["_static"]

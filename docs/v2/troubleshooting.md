@@ -8,7 +8,11 @@ cellsnake status -o study --verify
 cellsnake run -o study --dry-run --verify
 ```
 
+Runs that start Snakemake save its output in `study/.cellsnake/history/<run>/snakemake.log`. A failed job prints the log path. Use `--verbose` on the next run to see commands and diagnostic output as the analysis proceeds.
+
 ## Why is an input missing or ambiguous?
+
+Discovery uses the folder or file name as the sample ID. For paths containing spaces, use a CSV with a short sample ID and the original path. Project directories can contain spaces.
 
 Resolve paths in a sheet from the CSV directory. Check for duplicate sample IDs, multiple rows pointing to the same matrix, raw droplet directories and duplicate compressed and uncompressed files. For an incomplete Matrix Market bundle, check for the features and barcodes files next to the matrix. See [supported inputs](inputs.md).
 

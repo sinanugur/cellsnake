@@ -1,3 +1,0 @@
-sample,path,condition
-S1,tests/fixtures/two_samples/S1,control
-S2,tests/fixtures/two_samples/S2,treated

@@ -10,30 +10,29 @@ object by default.
 
    * :doc:`Install CellSnake <v2/release>`
      Set up Linux, Docker or Slurm.
-   * :doc:`Run the quickstart <v2/tutorial>`
-     Check a 120-cell example offline.
+   * :doc:`Run your first analysis <v2/tutorial>`
+     Use your own samples or a small offline example.
    * :doc:`Explore four donors <v2/pbmc>`
      Follow 22,203 PBMC barcodes through QC and integration.
 
 Start with your data
 --------------------
 
-With CellSnake installed, put one capture per row in a
-:doc:`sample sheet <v2/inputs>`. Run quality control first and open
-``study/results/qc/report.html`` before continuing.
+Put one filtered Cell Ranger output per capture in ``data/``, or replace
+``data/`` with a :doc:`sample sheet <v2/inputs>`. CellSnake creates the
+project and saves your settings on the first run.
 
 .. code-block:: bash
 
-   cellsnake run samples.csv -o study --until qc
-   cellsnake run -o study --cores 4
+   cellsnake run data/ -o study
 
-Open ``study/results/index.html`` to explore the analysis. To try another
-resolution, give it a name. The original result stays available for comparison.
+Open ``study/results/index.html`` to review QC, clusters and markers.
+To try another resolution, give it a name. The original result stays
+available for comparison.
 
 .. code-block:: bash
 
-   cellsnake run -o study --name fine --from default --resolution 1.2
-   cellsnake config -o study --diff default fine
+   cellsnake run -o study --name fine --resolution 1.2
 
 See :doc:`what changes on a rerun <v2/reruns>` or
 :doc:`open the result in R <v2/results>`.
@@ -86,11 +85,3 @@ A real four-donor analysis
    v2/troubleshooting
    v2/migration
    v2/changelog
-
-.. toctree::
-   :caption: Development
-   :maxdepth: 1
-   :hidden:
-
-   Design notes <v2/design>
-   Implementation plan <v2/implementation>

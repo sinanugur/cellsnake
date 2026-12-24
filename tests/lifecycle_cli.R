@@ -1,4 +1,4 @@
-# Run against a disposable copy of the synthetic phase 4 project.
+# Run against a disposable copy of the synthetic multi-sample project.
 args <- commandArgs(TRUE)
 mode <- args[1]
 if (mode=="prepare") {
@@ -28,9 +28,9 @@ obj <- file.path(base,"seurat.rds")
 report <- file.path(base,"report.html")
 if (mode=="prepare") {
   scheduled <- invoke("run","--name","baseline","--no-export","--no-report")
-  stopifnot(!any(grepl("[1-9] scheduled",scheduled)),!file.exists(obj),!file.exists(report))
+  stopifnot(any(grepl("All numerical results are up to date",scheduled)),!file.exists(obj),!file.exists(report))
   plain <- invoke("run","--name","baseline","--no-export","--no-report","--rds-compression","none")
-  stopifnot(!any(grepl("[1-9] scheduled",plain)),!file.exists(obj),
+  stopifnot(any(grepl("All numerical results are up to date",plain)),!file.exists(obj),
             resolve(yaml::read_yaml("cellsnake.yaml"))$baseline$output$rds_compression=="none")
   invisible(invoke("cache","clean","--dry-run"))
   invisible(invoke("cache","clean"))

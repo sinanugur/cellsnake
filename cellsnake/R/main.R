@@ -1,21 +1,32 @@
 # Keep user paths relative to the calling directory until the project is selected.
 main <- function(opt) {
-  if (opt$command == "help") return(help())
+  if (opt$command == "help") return(help(opt$topic))
   if (opt$command %in% c("--version","version")) return(writeLines(release))
+  if (opt$command=="example") {
+    dataset <- fallback(opt$input,"demo")
+    if (!dataset %in% c("demo","pbmc")) fail("Choose cellsnake example demo or cellsnake example pbmc.")
+    out <- path.expand(fallback(opt$outdir,paste0(dataset,"-input")))
+    source(file.path(home,"R/examples.R"),local=TRUE)
+    if (dataset=="demo") demo_counts(out) else pbmc_counts(out)
+    input <- if (dataset=="demo") out else file.path(out,"samples.csv")
+    message("Example ready. Try cellsnake run ",shQuote(input)," -o study")
+    return(invisible(NULL))
+  }
   if (opt$command == "doctor") {
     cat("CellSnake",release,"\n")
     if (!nzchar(Sys.which("snakemake"))) fail("Missing snakemake on PATH")
     snake <- system2("snakemake","--version",stdout=TRUE)
     runtime <- versions()
-    cat("Snakemake",snake,"\n")
-    print(runtime)
+    cat("R",runtime["R"],"| Seurat",runtime["Seurat"],"| Snakemake",snake,"\n")
+    if (isTRUE(opt$verbose)) print(runtime)
     core <- setdiff(names(runtime),c(doublet_packages,"presto","limma"))
     absent <- core[runtime[core]=="missing"]
     if (length(absent)) fail("Missing core R packages: ",paste(absent,collapse=", "))
     if (!length(snake) || !startsWith(snake[1],"9.") ||
         !all(startsWith(runtime[c("Seurat","SeuratObject")],"5.")))
       fail("CellSnake requires Snakemake 9, Seurat 5 and SeuratObject 5")
-    cat("Core ready. scDblFinder:",if (any(runtime[doublet_packages]=="missing")) "optional, unavailable" else "installed","\n")
+    cat("Core ready.\n")
+    if (isTRUE(opt$verbose)) cat("scDblFinder",if (any(runtime[doublet_packages]=="missing")) "unavailable (optional)" else "installed","\n")
     return(invisible(NULL))
   }
   if (opt$command=="run") {
@@ -24,7 +35,7 @@ main <- function(opt) {
     if (!dir.exists(directory) || !length(list.files(directory,pattern="^config(-v[0-9]+[+])?[.]ya?ml$")))
       fail("Missing Snakemake profile: ",directory)
     opt$profile <- normalizePath(directory)
-    message("Snakemake profile · ",opt$profile)
+    if (isTRUE(opt$verbose)) message("Snakemake profile · ",opt$profile)
   }
   initial <- getwd()
   root <- absolute(fallback(opt$outdir,initial),initial)
@@ -35,6 +46,9 @@ main <- function(opt) {
       !file.exists(file.path(root,".cellsnake/pending.rds"))) fail("Missing project: ",root)
   if (any(dir.exists(file.path(root,c("analyses","analyses_integrated","results_integrated")))))
     fail("Legacy results detected. Choose a new -o directory.")
+  if (opt$command %in% c("init","run") && is.null(opt$input) && is.null(opt$config) &&
+      !any(file.exists(file.path(root,c("cellsnake.yaml","samples.csv",pending)))))
+    fail("No inputs or saved project found. Try cellsnake run data/ -o study.")
   if (writing || opt$command=="cache") {
     if (writing) dir.create(file.path(root,".cellsnake"),recursive=TRUE,showWarnings=FALSE)
     root <- normalizePath(root,mustWork=TRUE)
@@ -79,6 +93,7 @@ main <- function(opt) {
   if (!is.null(opt$species)) doc$project$species <- opt$species
   if (is.null(doc$analyses)) doc$analyses <- setNames(list(mapping()),fallback(opt$name,"default"))
   if (!is.null(opt$input)) {
+    if (!file.exists(opt$input)) fail("Input not found: ",opt$input,". Check the path or use a sample sheet.")
     input <- normalizePath(opt$input,mustWork=TRUE)
     if (!dir.exists(input) && grepl("\\.csv$",input,ignore.case=TRUE)) {
       if (!is.null(before) && input != normalizePath(absolute(doc$project$samples,root),mustWork=TRUE))
@@ -95,7 +110,7 @@ main <- function(opt) {
   sheet_before <- snapshot(sheet)
   if (!is.null(state[["source"]]) && (sheet != file.path(root,"samples.csv") ||
       (is.null(before) && !is.null(sheet_before)))) fail("Discovery requires a new project samples.csv")
-  samples <- read_samples(sheet,state[["source"]])
+  samples <- read_samples(sheet,state[["source"]],isTRUE(opt$verbose))
   previous <- if (!isTRUE(opt$verify)) state$sources
   if (opt$command=="status") {
     paths <- unique(unlist(lapply(samples$rows,"[[","files"),use.names=FALSE))
@@ -130,7 +145,15 @@ main <- function(opt) {
       if (length(affected)) message("Also changes inherited settings of: ",paste(affected,collapse=", "))
       doc <- selection$doc
       full_run <- is.null(opt$until)
-      message(if (full_run) opt$command else "QC only"," | ",paste(names(selection$configs),collapse=", "))
+      if (opt$command=="run") {
+        message("CellSnake ",release,if (dry) "  |  Dry run",if (!full_run) "  |  QC only")
+        message("Samples    ",length(samples$rows))
+        for (name in names(selection$configs)) {
+          cfg_run <- selection$configs[[name]]
+          message("Analysis   ",name,if (full_run) paste0("  |  ",cfg_run$analysis$mode,
+                  "  |  integration ",cfg_run$integration$method,"  |  resolution ",cfg_run$clustering$resolution))
+        }
+      }
       runtime <- versions()
       if (writing) saveRDS(list(selection=selection,samples=samples$table,software=runtime,options=opt),
                            file.path(run,"settings.rds"))
@@ -179,7 +202,10 @@ main <- function(opt) {
         schedule(plan,run,opt)
       }
       unchanged()
-      if (opt$command!="plot") state <- publish(plan,selection,samples,state,tx,opt,runtime)
+      if (opt$command!="plot") {
+        if (opt$command=="run") message("Preparing results")
+        state <- publish(plan,selection,samples,state,tx,opt,runtime)
+      }
       for (file in names(plan$sources))
         if (!identical(stamp(file),plan$sources[[file]]$stat)) fail("Input changed during publication: ",file)
     }
@@ -205,6 +231,8 @@ main <- function(opt) {
     }
     commit_run(tx)
     if (opt$command=="init") message("Initialized ",cfg)
+    if (opt$command=="run" || opt$command %in% c("report","export"))
+      show_results(names(selection$configs),state$published,full_run)
   },error=function(e) {
     if (writing) writeLines(conditionMessage(e),file.path(run,"error.txt"))
     stop(e)
