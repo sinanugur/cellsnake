@@ -81,15 +81,24 @@ jobs:
           docker run --rm --network none -v "$PWD:/source:ro" -w /source cellsnake:check \
             cellsnake run metadata.csv -o /tmp/smoke --until qc
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0rc2'
+    # Retry publication from the workflow-only fix immediately after the RC2 commit.
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/cellsnake-2.0' &&
+      github.event.before == 'b90b587c673d9ce5cbea7ca790e62788c6e4720b'
     needs: [documentation, linux, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: v2.0.0rc2
+      RELEASE_COMMIT: ${{ github.event.before }}
     steps:
       - uses: actions/checkout@v4
         with:
+          # Checking out the commit preserves the annotated tag and its notes.
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -100,20 +109,23 @@ jobs:
       - name: Verify tag and assets
         run: |
           version=$(cat cellsnake/VERSION)
-          test "$GITHUB_REF_NAME" = "v$version"
-          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
-          test "$(git cat-file -t "$GITHUB_REF")" = tag
-          git for-each-ref --format='%(contents)' "$GITHUB_REF" > release-notes.md
+          test "$RELEASE_TAG" = "v$version"
+          ref="refs/tags/$RELEASE_TAG"
+          test "$(git cat-file -t "$ref")" = tag
+          test "$(git rev-parse "$ref^{commit}")" = "$RELEASE_COMMIT"
+          git diff --exit-code "$RELEASE_COMMIT" HEAD -- . ':(exclude).github/workflows/release-checks.yml'
+          git for-each-ref --format='%(contents)' "$ref" > release-notes.md
           test -s release-notes.md
           cd dist
           sha256sum -c "cellsnake-$version.tar.gz.sha256"
+          echo "bf0c90a699951b3d466a8d0f0a794ed9b3335d84221405b5fb72d7780e54319d  cellsnake-$version.tar.gz" | sha256sum -c -
           unzip -tq "cellsnake-$version-manual.zip"
       - name: Publish the verified release candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat cellsnake/VERSION)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+          gh release create "$RELEASE_TAG" --verify-tag --prerelease --latest=false \
             --title "CellSnake $version" --notes-file release-notes.md \
             "dist/cellsnake-$version.tar.gz" "dist/cellsnake-$version.tar.gz.sha256" \
             "dist/cellsnake-$version-manual.zip"
