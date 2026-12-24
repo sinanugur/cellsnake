@@ -1,0 +1,20 @@
+# Snakemake sees paths only. R owns configuration, computations and publication.
+runner = workflow.basedir + "/scripts/worker.R"
+plan = config["plan"]
+
+rule all:
+    input:
+        config["targets"]
+
+rule artifact:
+    input:
+        lambda wc: config["inputs"][wc.key]
+    output:
+        directory(".cellsnake/cache/{stage}/{key}")
+    wildcard_constraints:
+        stage="import|metrics|decide|doublets|doublet_qc|preprocess|integration|neighbors|embedding|cluster|markers|wilcox",
+        key="[a-f0-9]{64}"
+    message:
+        "CellSnake · {wildcards.stage} · {wildcards.key}"
+    shell:
+        "Rscript --vanilla {runner:q} {plan:q} {wildcards.key:q} {output:q}"

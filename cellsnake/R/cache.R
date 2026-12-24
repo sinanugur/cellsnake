@@ -1,0 +1,203 @@
+hash <- function(value) digest::digest(value, algo = "sha256")
+stamp <- function(path) {
+  info <- file.info(path)
+  if (anyNA(info$size)) fail("Missing file: ", paste(path[is.na(info$size)],collapse=", "))
+  unname(c(info$size, as.numeric(info$mtime), as.numeric(info$ctime)))
+}
+identify <- function(path, previous = NULL) {
+  before <- stamp(path)
+  if (identical(before, previous$stat)) return(previous)
+  value <- digest::digest(file = path, algo = "sha256")
+  if (!identical(before, stamp(path))) fail("File changed while reading ",path)
+  list(stat = before, sha = value)
+}
+
+write_atomic <- function(path, writer) {
+  dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
+  tmp <- tempfile(".write-",dirname(path))
+  on.exit(unlink(tmp))
+  writer(tmp)
+  if (!file.rename(tmp,path)) fail("Cannot publish ",path)
+}
+
+valid_receipt <- function(x) {
+  files <- names(x)
+  is.list(x) && length(files)>0L && !anyNA(files) && !anyDuplicated(files) &&
+    all(nzchar(files) & basename(files)==files & !startsWith(files,".")) &&
+    !"complete.rds" %in% files && all(vapply(x,function(entry) {
+      is.list(entry) && is.character(entry$sha) && length(entry$sha)==1L &&
+        grepl("^[0-9a-f]{64}$",entry$sha) && is.numeric(entry$stat) &&
+        length(entry$stat)==3L && all(is.finite(entry$stat))
+    },logical(1)))
+}
+
+current <- function(path, verify) {
+  tryCatch({
+    receipt <- file.path(path,"complete.rds")
+    if (!file.exists(receipt)) return(FALSE)
+    expected <- readRDS(receipt)
+    valid_receipt(expected) && all(vapply(names(expected),function(file) {
+      old <- expected[[file]]
+      identical(old$sha,identify(file.path(path,file), if (!verify) old)$sha)
+    },logical(1)))
+  }, error = function(e) FALSE)
+}
+
+doublet_packages <- c("scDblFinder","SingleCellExperiment","SummarizedExperiment","BiocParallel","xgboost")
+
+versions <- function() {
+  packages <- c("Matrix","Seurat","SeuratObject","jsonlite","hdf5r","uwot","RcppAnnoy","irlba",
+                "digest","yaml","filelock",doublet_packages,"presto","limma")
+  c(R = as.character(getRversion()),setNames(vapply(packages,function(pkg)
+    tryCatch(as.character(packageVersion(pkg)),error=function(e) "missing"),""),packages))
+}
+
+# Only group membership determines integration. Renaming group labels leaves the
+# geometry unchanged. The original labels still go into the report and object.
+confounded <- function(groups,condition) {
+  !is.null(condition) && length(unique(condition))>1L &&
+    all(rowSums(table(groups,condition)>0L)==1L)
+}
+
+integration_groups <- function(cfg, metadata) {
+  if (cfg$integration$method=="none") return(NULL)
+  key <- cfg$integration$batch
+  labels <- metadata[[key]]
+  if (is.null(labels) || anyNA(labels) || any(!nzchar(trimws(labels))) ||
+      length(unique(labels)) < 2L) fail("Integration requires at least two groups with no missing values in ",key)
+  if (cfg$analysis$mode!="joint") fail("Independent mode cannot use integration")
+  condition <- metadata[["condition"]]
+  if (confounded(labels,condition))
+    warning("Each integration group has only one condition. Check for confounding before interpreting results.",
+            call.=FALSE)
+  setNames(match(labels,unique(labels)),metadata$sample)
+}
+
+make_plan <- function(samples, configs, previous, joint, runtime) {
+  jobs <- list()
+  paths <- unique(unlist(lapply(samples$rows,"[[","files"),use.names=FALSE))
+  sources <- setNames(lapply(paths,function(p) identify(p,previous[[p]])),paths)
+  scripts <- file.path(home,"workflow","scripts")
+  files <- list.files(scripts,full.names=TRUE)
+  code <- setNames(vapply(files,function(p) identify(p)$sha,""),basename(files))
+  add <- function(stage, inputs, settings, packages) {
+    script <- if (stage %in% c("preprocess","neighbors","embedding","cluster")) "joint" else stage
+    needed <- c("R", packages)
+    if (any(runtime[needed]=="missing")) fail("Missing R package: ",paste(needed[runtime[needed]=="missing"],collapse=", "))
+    upstream <- if (stage=="import") lapply(sources[inputs],"[[","sha") else inputs
+    key <- hash(list(stage, code[c("worker.R",paste0(script,".R"))], runtime[needed], upstream, settings))
+    dest <- file.path(".cellsnake","cache",stage,key)
+    jobs[[key]] <<- list(stage=stage,script=script,inputs=inputs,settings=settings,dest=dest)
+    dest
+  }
+  branches <- lapply(configs,function(cfg) {
+    if (cfg$doublets$method=="scdblfinder") {
+      for (field in intersect(c("capture","capture_id"),names(samples$metadata))) {
+        ids <- trimws(samples$metadata[[field]])
+        if (anyDuplicated(ids[nzchar(ids)]))
+          fail("scDblFinder requires one input per physical capture. Duplicate ",field," in sample sheet.")
+      }
+    }
+    grouping <- integration_groups(cfg,samples$metadata)
+    patterns <- switch(cfg$project$species,
+                       human = list("^MT-", "^RP[SL][0-9]", "^HB[ABDEGQZ]"),
+                       mouse = list("^mt-", "^Rp[sl][0-9]", "^Hb[ab]-"),
+                       custom = list(NULL,NULL,NULL))
+    names(patterns) <- c("mito","ribo","hb")
+    for (k in names(patterns)) {
+      custom <- cfg$qc[[paste0(k,"_pattern")]]
+      if (!is.null(custom)) patterns[[k]] <- custom
+    }
+    parts <- lapply(samples$rows,function(row) {
+      extra <- switch(row$kind,h5="hdf5r",rds="SeuratObject",mtx=NULL)
+      counts <- add("import",row$files,row[c("sample","kind")],c("Matrix", extra))
+      metrics <- add("metrics",counts,list(sample=row$sample,patterns=patterns),"Matrix")
+      qc <- cfg$qc[c("mode","nmads",limits)]
+      qc[names(row$overrides)] <- row$overrides
+      check_qc(qc)
+      decisions <- add("decide",metrics,qc,"jsonlite")
+      ledger <- decisions
+      if (cfg$doublets$method == "scdblfinder") {
+        calls <- add("doublets",counts,
+                     list(sample=row$sample,seed=cfg$analysis$seed,expected_rate=cfg$doublets$expected_rate),
+                     c("Matrix",doublet_packages))
+        ledger <- add("doublet_qc",c(decisions,calls),cfg$doublets["action"],"jsonlite")
+      }
+      # Flag-only annotations are joined at publication, outside the numerical path.
+      list(inputs=c(counts, if (cfg$doublets$action=="remove") ledger else decisions), qc=ledger)
+    })
+    out <- list(qc=setNames(vapply(parts,"[[","","qc"),samples$metadata$sample))
+    if (!joint) return(out)
+    if (!startsWith(runtime["Seurat"],"5.") || !startsWith(runtime["SeuratObject"],"5."))
+      fail("Joint analysis requires Seurat 5 and SeuratObject 5")
+    engine <- c("Seurat","SeuratObject","Matrix")
+    seed <- list(seed=cfg$analysis$seed)
+    pcs <- c(seed, cfg$reduction["dims"])
+    unit <- function(indices) {
+      b <- list(qc=out$qc[indices])
+      b$preprocess <- add("preprocess",unlist(lapply(parts[indices],"[[","inputs"),use.names=FALSE),
+                          c(seed,cfg$normalization,cfg$reduction["npcs"]),c(engine,"irlba"))
+      space <- b$preprocess
+      if (!is.null(grouping)) {
+        b$integration <- add("integration",space,
+                            c(pcs,list(method=cfg$integration$method,groups=grouping)),c(engine,"irlba","RcppAnnoy"))
+        b$uncorrected <- add("embedding",space,c(pcs,cfg$umap),c(engine,"uwot"))
+        space <- b$integration
+      }
+      b$neighbors <- add("neighbors",space,c(pcs,cfg$neighbors),c(engine,"RcppAnnoy"))
+      b$embedding <- add("embedding",space,c(pcs,cfg$umap),c(engine,"uwot"))
+      primary <- cfg$clustering$resolution
+      resolutions <- sort(unique(c(primary,unlist(cfg$clustering$resolutions))))
+      keys <- as.character(resolutions)
+      if (anyDuplicated(keys)) fail("Resolution values too close to distinguish")
+      b$partitions <- setNames(vapply(resolutions,function(r)
+        add("cluster",b$neighbors,c(seed,list(resolution=r)),engine),""),keys)
+      b$cluster <- b$partitions[[as.character(primary)]]
+      marker_settings <- cfg$markers[setdiff(names(cfg$markers),"top_n")]
+      if (cfg$markers$method=="fast")
+        b$markers <- add("markers",c(b$preprocess,b$cluster),marker_settings,c("SeuratObject","Matrix"))
+      if (cfg$markers$method=="wilcox") {
+        # Seurat selects an installed accelerator automatically.
+        optional <- c("presto","limma")
+        b$markers <- add("wilcox",c(b$preprocess,b$cluster),marker_settings,
+                         c(engine,optional[runtime[optional]!="missing"]))
+      }
+      b
+    }
+    if (cfg$analysis$mode=="joint") return(unit(seq_along(parts)))
+    out$units <- setNames(lapply(seq_along(parts),unit),samples$metadata$sample)
+    out
+  })
+  list(jobs=jobs,branches=branches,sources=sources)
+}
+
+schedule <- function(plan, run, opt) {
+  jobs <- plan$jobs
+  targets <- vapply(jobs,"[[","","dest")
+  valid <- vapply(targets,current,logical(1),verify=isTRUE(opt$verify))
+  for (stage in unique(vapply(jobs,"[[","","stage"))) {
+    hits <- valid[vapply(jobs,"[[","","stage") == stage]
+    message(stage, ": ",sum(hits)," cached, ",sum(!hits)," scheduled")
+  }
+  if (!is.null(run)) saveRDS(valid,file.path(run,"schedule.rds"))
+  if (isTRUE(opt[["dry-run"]]) || all(valid)) return(invisible(NULL))
+  for (id in names(jobs)[!valid]) {
+    dest <- jobs[[id]]$dest
+    if (dir.exists(dest) && !file.rename(dest,file.path(run,paste0("invalid-",id))))
+      fail("Could not quarantine ",dest)
+  }
+  # Only job dependencies pass through Snakemake. R reads the full plan directly.
+  manifest <- list(plan=file.path(run,"plan.rds"), targets=as.list(unname(targets)),
+                   inputs=lapply(jobs,function(job) as.list(unname(job$inputs))))
+  file <- file.path(run,"dag.json")
+  jsonlite::write_json(manifest,file,auto_unbox=TRUE)
+  args <- c("--snakefile",shQuote(file.path(home,"workflow","Snakefile")),
+            "--profile",shQuote(opt$profile),
+            if (!is.null(opt$cores)) c("--cores",opt$cores),
+            if (!is.null(opt$jobs)) c("--jobs",opt$jobs),
+            "--rerun-incomplete","--configfile",
+            shQuote(file),if (isTRUE(opt$verbose)) "--printshellcmds" else c("--quiet","rules","reason","host"))
+  if (system2("snakemake",args) != 0L) fail("Snakemake failed. See the stage error above.")
+  for (f in names(plan$sources))
+    if (!identical(plan$sources[[f]]$stat,stamp(f))) fail("Input changed during execution: ",f)
+}

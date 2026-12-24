@@ -1,0 +1,34 @@
+"replicate","scenario","elapsed_s","peak_kib","in_blocks","out_blocks","cache_bytes","result_bytes","scheduled","stages"
+1,"add_sample",4.85,205652,0,1144,923182,4106517,3,"decide 1 import 1 metrics 1"
+1,"cold",23.74,425724,0,3144,812586,413331,11,"cluster 1 decide 2 embedding 1 import 2 markers 1 metrics 2 neighbors 1 preprocess 1"
+1,"combined",5.57,418792,0,2848,830198,2828031,0,NA
+1,"defer",4.98,418596,0,760,830198,1451848,0,NA
+1,"export",4.98,416732,0,1048,830198,1612855,0,NA
+1,"rerun",1.03,71280,0,128,812586,413331,0,NA
+1,"resolution",13.54,416712,0,1200,824075,818556,2,"cluster 1 markers 1"
+1,"separate1",4.95,418872,0,1064,830198,3233215,0,NA
+1,"separate2",5.02,419352,0,1064,830198,3638465,0,NA
+1,"separate3",5.08,418680,0,1056,830198,4043776,0,NA
+1,"wilcox",10.38,416924,0,1144,830198,1207844,1,"wilcox 1"
+2,"add_sample",4.9,205524,0,1152,923187,4106569,3,"decide 1 import 1 metrics 1"
+2,"cold",23.83,424472,0,3160,812595,413334,11,"cluster 1 decide 2 embedding 1 import 2 markers 1 metrics 2 neighbors 1 preprocess 1"
+2,"combined",5.52,419172,0,2848,830206,2828069,0,NA
+2,"defer",4.99,418116,0,760,830206,1451864,0,NA
+2,"export",4.99,414324,0,1048,830206,1612872,0,NA
+2,"rerun",1.07,71784,0,128,812595,413334,0,NA
+2,"resolution",13.52,416716,0,1184,824084,818561,2,"cluster 1 markers 1"
+2,"separate1",4.97,418360,0,1064,830206,3233259,0,NA
+2,"separate2",5.02,418632,0,1064,830206,3638513,0,NA
+2,"separate3",5,418080,0,1064,830206,4043828,0,NA
+2,"wilcox",10.6,416528,0,1144,830206,1207856,1,"wilcox 1"
+3,"add_sample",4.8,205136,0,1144,923177,4106533,3,"decide 1 import 1 metrics 1"
+3,"cold",23.81,424424,0,3160,812585,413330,11,"cluster 1 decide 2 embedding 1 import 2 markers 1 metrics 2 neighbors 1 preprocess 1"
+3,"combined",5.52,418940,0,2848,830194,2828043,0,NA
+3,"defer",4.96,418472,0,752,830194,1451852,0,NA
+3,"export",4.99,415448,0,1040,830194,1612861,0,NA
+3,"rerun",1.05,70756,0,128,812585,413330,0,NA
+3,"resolution",13.51,416508,0,1216,824074,818554,2,"cluster 1 markers 1"
+3,"separate1",4.96,418420,0,1056,830194,3233229,0,NA
+3,"separate2",4.99,418740,0,1064,830194,3638481,0,NA
+3,"separate3",5.14,418432,0,1064,830194,4043792,0,NA
+3,"wilcox",10.35,417384,0,1136,830194,1207849,1,"wilcox 1"

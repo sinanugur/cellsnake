@@ -1,0 +1,15 @@
+**
+!bin/
+!bin/cellsnake
+!cellsnake/
+!cellsnake/VERSION
+!cellsnake/defaults.yaml
+!cellsnake/R/
+!cellsnake/R/**
+!cellsnake/profiles/
+!cellsnake/profiles/**
+!cellsnake/workflow/
+!cellsnake/workflow/**
+!locks/
+!locks/linux-64.txt
+!LICENSE

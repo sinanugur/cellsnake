@@ -1,0 +1,13 @@
+#!/usr/bin/env -S Rscript --vanilla
+# Snakemake owns parallelism. Limit numerical libraries inherited by R workers.
+Sys.setenv(OMP_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",MKL_NUM_THREADS="1",
+           VECLIB_MAXIMUM_THREADS="1",BLIS_NUM_THREADS="1",RCPP_PARALLEL_NUM_THREADS="1")
+# Rscript escapes spaces in the --file argument on Unix.
+script <- sub("^--file=", "",grep("^--file=",commandArgs(),value=TRUE)[1])
+entry <- normalizePath(gsub("~+~"," ",script,fixed=TRUE),mustWork=TRUE)
+home <- file.path(dirname(dirname(entry)),"cellsnake")
+release <- readLines(file.path(home,"VERSION"),n=1L)
+for (module in c("config","inputs","cache","compare","publish","lifecycle","main"))
+  source(file.path(home,"R",paste0(module,".R")))
+tryCatch(main(parse_cli(commandArgs(trailingOnly=TRUE))),
+         error=function(e) { message("cellsnake: ",conditionMessage(e)); quit(status=1L) })

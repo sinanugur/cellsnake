@@ -1,0 +1,56 @@
+version: 2
+project:
+  samples: samples.csv
+  species: human
+analysis:
+  mode: joint
+  seed: 42
+qc:
+  mode: auto
+  nmads: 3
+  min_features: auto
+  min_counts: auto
+  max_features: null
+  max_counts: null
+  max_mito: auto
+  mito_pattern: null
+  ribo_pattern: null
+  hb_pattern: null
+doublets:
+  method: none
+  action: flag
+  expected_rate: auto
+normalization:
+  method: lognormalize
+  scale_factor: 10000
+  nfeatures: 2000
+reduction:
+  npcs: 50
+  dims: 30
+integration:
+  method: none
+  batch: sample
+neighbors:
+  k: 20
+  method: annoy
+clustering:
+  algorithm: louvain
+  resolution: 0.8
+  resolutions: []
+umap:
+  n_neighbors: 30
+  min_dist: 0.3
+  metric: cosine
+markers:
+  method: fast
+  min_pct: 0.10
+  logfc_threshold: 0.25
+  only_positive: true
+  top_n: 10
+output:
+  export: true
+  rds_compression: gzip
+  report: true
+  format: pdf
+cache:
+  policy: standard

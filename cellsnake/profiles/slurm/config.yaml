@@ -1,0 +1,12 @@
+# Requires the optional Snakemake Slurm executor plugin and shared storage.
+executor: slurm
+scheduler: greedy
+jobs: 2
+latency-wait: 60
+default-resources:
+  mem_mb: 8192
+  runtime: 60
+  # slurm_account: your_account
+  # slurm_partition: your_partition
+set-threads:
+  artifact: 1

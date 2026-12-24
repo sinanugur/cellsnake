@@ -1,0 +1,49 @@
+name: CellSnake release checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: locks/linux-64.txt
+          environment-name: cellsnake
+          cache-downloads: true
+      - name: Build and verify the archive twice
+        shell: bash -el {0}
+        run: |
+          Rscript --vanilla tools/release.R pack dist
+          Rscript --vanilla tools/release.R pack second
+          cmp dist/*.tar.gz second/*.tar.gz
+          cd dist
+          sha256sum -c *.sha256
+          tar -xzf cellsnake-*.tar.gz
+      - name: Test the extracted release and installed CLI
+        shell: bash -el {0}
+        run: |
+          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
+          Rscript --vanilla tools/release.R install "$CONDA_PREFIX"
+          cellsnake doctor
+          cellsnake run metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
+          Rscript --vanilla tests/suite.R core
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image and run without network access
+        run: |
+          docker build -t cellsnake:check .
+          docker run --rm --network none cellsnake:check cellsnake doctor
+          docker run --rm --network none -v "$PWD:/source:ro" -w /source cellsnake:check \
+            cellsnake run metadata.csv -o /tmp/smoke --until qc

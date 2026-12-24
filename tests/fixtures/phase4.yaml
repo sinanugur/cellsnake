@@ -1,0 +1,25 @@
+version: 2
+project:
+  samples: samples.csv
+qc:
+  mode: none
+normalization:
+  nfeatures: 100
+reduction:
+  npcs: 20
+  dims: 10
+clustering:
+  resolution: 0.5
+analyses:
+  baseline:
+    clustering:
+      resolutions: [0.3, 0.5, 1.1]
+  rpca:
+    integration:
+      method: rpca
+  cca:
+    integration:
+      method: cca
+  independent:
+    analysis:
+      mode: independent

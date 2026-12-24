@@ -1,38 +1,18 @@
-.. Cellsnake Documentation
-   :author: Sinan U. Umu
-   :copyright: Copyright (c) 2023, University of Oslo.
-   :date: 2023
+CellSnake 2.0
+=============
 
-.. image:: cellsnake-logo-blue-small.png
-   :scale: 60 %
-   :align: center
-   :alt: Cellsnake logo
-
-Welcome to **Cellsnake**'s Documentation!
------------------------------------------
-
-**Cellsnake** is a command line tool designed for easy and scalable single-cell analysis. It can be used as a Snakemake workflow or as a standalone command line tool.
-
-It is build on **Seurat4** but **Seurat5** version is coming soon!
-
-Our main repository location: https://github.com/sinanugur/cellsnake  
-
-Our Snakemake workflow location: https://github.com/sinanugur/scrna-workflow  
-
-
+CellSnake processes cell-called RNA counts with Seurat v5 and Snakemake.
+The release candidate includes a locked Linux installation, native R
+checkpoints and offline results.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Getting Started
 
-   installation.rst
-   quickstart.rst
-   fetalbrain.rst
-   fetalliver.rst
-   kraken.rst
-   markers.rst
-   configs.rst
-   options.rst
-   downstream.rst
-   glossary.rst
+   v2/release
+   v2/tutorial
+   v2/benchmarks
+   v2/design
+   v2/implementation
 
+The older 0.x documentation describes a separate workflow. Use the source
+revision associated with that release for historical projects.
