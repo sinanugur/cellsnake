@@ -3,6 +3,7 @@
 !bin/cellsnake
 !cellsnake/
 !cellsnake/VERSION
+!cellsnake/*.py
 !cellsnake/defaults.yaml
 !cellsnake/R/
 !cellsnake/R/**

@@ -23,3 +23,7 @@ __pycache__/
 *.pyc
 .ruff_cache/
 *.log
+
+# Python distribution builds
+/build/
+*.egg-info/

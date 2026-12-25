@@ -1,0 +1,10 @@
+include README.md .dockerignore .readthedocs.yaml Dockerfile environment.yml CHANGELOG.md CITATION.cff
+include bin/cellsnake tools/release.py
+include docs/conf.py docs/index.rst docs/requirements.txt docs/Makefile docs/make.bat
+graft docs/_static
+graft docs/_templates
+graft docs/v2
+graft examples
+graft locks
+graft tests
+global-exclude *.py[cod] .DS_Store

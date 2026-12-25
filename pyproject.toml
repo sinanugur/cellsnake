@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cellsnake"
+dynamic = ["version"]
+description = "Single-cell RNA analysis with Seurat v5 and Snakemake"
+requires-python = ">=3.9"
+authors = [{name = "Sinan Uğur Umu"}]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["scRNA-seq", "single-cell", "Seurat", "Snakemake"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: R",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.optional-dependencies]
+snakemake = ["snakemake>=9,<10"]
+
+[project.scripts]
+cellsnake = "cellsnake.command_line:main"
+
+[project.urls]
+Documentation = "https://cellsnake.readthedocs.io/"
+Repository = "https://github.com/sinanugur/cellsnake"
+Issues = "https://github.com/sinanugur/cellsnake/issues"
+
+[tool.setuptools]
+packages = ["cellsnake"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {file = "cellsnake/VERSION"}
+
+[tool.setuptools.package-data]
+cellsnake = [
+    "VERSION", "defaults.yaml", "R/*.R",
+    "profiles/*/config.yaml", "workflow/Snakefile", "workflow/scripts/*.R",
+]
+
+[project.readme]
+content-type = "text/markdown"
+text = """
+# CellSnake
+
+Run single-cell RNA analysis with Seurat v5 and Snakemake from the command line.
+CellSnake checks samples individually and produces a joint analysis, marker
+tables, offline HTML reports and a complete Seurat object.
+
+This Python package includes the CLI, R scripts, profiles and workflow.
+For a complete environment with R and Seurat, use
+[Bioconda](https://anaconda.org/bioconda/cellsnake).
+For an existing R environment, install the CLI with
+`python -m pip install cellsnake`. Add the `[snakemake]` extra if you need
+Snakemake 9. Check the active environment before starting.
+
+```bash
+cellsnake doctor
+cellsnake example
+cellsnake run demo-input/ -o study
+```
+
+Open `study/results/index.html` to review the example.
+See the [documentation](https://cellsnake.readthedocs.io/) for your own data.
+"""

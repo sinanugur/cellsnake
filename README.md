@@ -5,6 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/sinanugur/cellsnake?include_prereleases&sort=date)](https://github.com/sinanugur/cellsnake/releases)
 [![CI](https://github.com/sinanugur/cellsnake/actions/workflows/release-checks.yml/badge.svg)](https://github.com/sinanugur/cellsnake/actions/workflows/release-checks.yml)
 [![Documentation](https://img.shields.io/badge/docs-2.0-blue)](docs/v2/tutorial.md)
+[![PyPI](https://img.shields.io/pypi/v/cellsnake)](https://pypi.org/project/cellsnake/)
 [![Bioconda downloads](https://img.shields.io/conda/dn/bioconda/cellsnake?label=Bioconda%20downloads)](https://anaconda.org/bioconda/cellsnake)
 [![Docker pulls](https://img.shields.io/docker/pulls/sinanugur/cellsnake)](https://hub.docker.com/r/sinanugur/cellsnake)
 
@@ -12,13 +13,20 @@ Analyze single-cell RNA sequencing data with one command. CellSnake checks each 
 
 ## Installation
 
-On **Linux x86-64** with Conda, Mamba or micromamba, run this from the CellSnake 2.0 source directory.
+**Bioconda** installs CellSnake, R, Seurat v5 and Snakemake together on Linux x86-64.
 
 ```bash
-./install
+conda create -n cellsnake -c conda-forge -c bioconda cellsnake=2.0.0
+conda activate cellsnake
 ```
 
-[Downloads](https://github.com/sinanugur/cellsnake/releases) · [Installation guide](docs/v2/release.md) · [Upgrading from 0.x](docs/v2/migration.md)
+**PyPI** is for environments that already have Seurat v5, its [R dependencies](docs/v2/release.md) and Snakemake 9.
+
+```bash
+python -m pip install cellsnake==2.0.0
+```
+
+These commands require version 2.0.0 on the selected channel. For a pre-release build, use the [wheel instructions](docs/v2/release.md#install-a-release-wheel).
 
 ## Quick start
 

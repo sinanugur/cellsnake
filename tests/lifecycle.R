@@ -1,6 +1,7 @@
 # Offline journal, cache reachability and command validation tests.
 home <- normalizePath("cellsnake")
 for (m in c("config","cache","lifecycle")) source(file.path(home,"R",paste0(m,".R")))
+source("tests/cli.R")
 bad <- function(expr) stopifnot(inherits(try(force(expr),silent=TRUE),"try-error"))
 bad(parse_cli(c("config","--diff","only")))
 bad(parse_cli(c("plot","--genes","A,,B")))

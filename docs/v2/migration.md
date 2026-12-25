@@ -1,6 +1,6 @@
 # Migrating from 0.x
 
-CellSnake 2.0 replaces the earlier Python CLI and external workflow submodule. The new project format starts from the original cell-called matrices. Keep the original software, configuration and results together if you need to reproduce a 0.x analysis.
+CellSnake 2.0 ships its Python CLI, R analysis code and Snakemake workflow together. The new project format starts from the original cell-called matrices. Keep the original software, configuration and results together if you need to reproduce a 0.x analysis.
 
 ## Recreate a study
 
@@ -18,7 +18,7 @@ cellsnake config -o study-v2 --diff baseline fine
 
 | Earlier workflow | CellSnake 2.0 |
 |---|---|
-| Python entry point and separate workflow checkout | One source tree, an R CLI and Snakemake |
+| Python entry point and separate workflow checkout | Python CLI with a bundled R workflow and Snakemake profiles |
 | Parameter combinations in directory names | [Named analyses](reruns.md) in a single project |
 | Previous workflow caches | Fresh `.cellsnake/` checkpoints shared across analyses |
 | Previous result directories | `results/index.html`, reports, tables and portable objects |

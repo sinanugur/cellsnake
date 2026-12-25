@@ -1,6 +1,7 @@
 # Offline numerical and planning checks, runnable from the checkout.
 home <- normalizePath("cellsnake")
 for (m in c("config","inputs","cache","compare")) source(file.path(home,"R",paste0(m,".R")))
+source("tests/cli.R")
 source(file.path(home,"workflow/scripts/markers.R"))
 source(file.path(home,"workflow/scripts/decide.R"))
 bad <- function(expr) stopifnot(inherits(try(force(expr),silent=TRUE),"try-error"))

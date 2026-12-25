@@ -12,118 +12,14 @@ label <- function(x) {
 limits <- c("min_features", "min_counts", "max_features", "max_counts", "max_mito")
 defaults <- yaml::read_yaml(file.path(home, "defaults.yaml"), eval.expr = FALSE)
 
-help <- function(command = NULL) {
-  if (identical(command,"example")) return(cat(
-"cellsnake example [demo|pbmc] [-o DIR]
-
-  demo   Create two synthetic samples offline in demo-input/ (default)
-  pbmc   Download and verify four PBMC samples in pbmc-input/ (102 MiB)
-"))
-  if (!identical(command, "run")) return(cat(
-"CellSnake | Single-cell RNA analysis with Seurat v5
-
-  cellsnake run data/ -o study    Analyze one or more filtered samples
-  cellsnake run -o study          Resume with saved inputs and settings
-  cellsnake run --help            See all analysis options
-  cellsnake example               Create a small offline dataset in demo-input/
-
-Each sample gets its own QC. By default, CellSnake clusters cells together.
-Open study/results/index.html for the report and study/results/default/seurat.rds
-for the Seurat object.
-
-Project commands accept -o PROJECT (default: current directory)
-  init [INPUT] [--full]          Prepare a project without running it
-  list | status [--verify]       Show analyses or check results
-  history [--name NAME]          Show past runs
-  config [--name NAME | --diff A B]
-  export | report | plot --genes GENE1,GENE2 [--format pdf|png|svg]
-  cache info | cache clean [--dry-run]
-
-  cellsnake doctor [--verbose]   Check the installation
-  cellsnake --version            Show the installed version
-"))
-  cat(
-"cellsnake run [INPUT] [-o PROJECT] [-c YAML] [-j CORES] [OPTIONS]
-
-  cellsnake run data/ -o study
-  cellsnake run -o study --name integrated --integrate rpca
-  cellsnake run -o study --name default --resolution 1.2
-
-Omit INPUT to reuse the project's saved inputs. Use a new name to keep the
-original results. A new analysis copies the active settings unless you use --from.
-
-INPUT    Sample sheet, cell-called 10x directory, Matrix Market, HDF5 or Seurat RDS
-Project  --name NAME [--from NAME] | --all-analyses | --analyses NAME,NAME
-QC       --qc auto|fixed|none --nmads N --max-mito PERCENT --species human|mouse|custom
-         --min-features N --max-features N --min-counts N --max-counts N
-         --doublets none|scdblfinder --doublet-action flag|remove --doublet-rate auto|FRACTION
-Analysis --joint | --independent    --integrate none|rpca|cca   --batch COLUMN
-         --nfeatures N --npcs N --dims N --seed N --markers fast|wilcox|none
-Clusters --resolution R    --resolutions R1,R2,... (or none to clear)
-Run      --until qc    --profile local|slurm|DIRECTORY --jobs N --cores N
-         --dry-run --verify --verbose --no-export --no-report --rds-compression gzip|none
-         --format pdf|png|svg
-")
-}
-
-parse_cli <- function(argv) {
-  if (!length(argv) || any(argv %in% c("-h","--help")))
-    return(list(command = "help", topic = if (length(argv)) argv[1]))
-  cmd <- argv[1]
-  if (!cmd %in% c("--version","version","doctor","example","init","run","list","config","history","status","export","report","plot","cache"))
-    fail("Unknown command: ", cmd, ". Try cellsnake --help.")
-  flags <- c("independent","joint","all-analyses","full","no-export","no-report","verify","dry-run","verbose")
-  values <- c("rds-compression","profile","jobs","genes","integrate","batch","resolutions","outdir","config","cores","name","from","analyses","until","species","format",
-              "doublets","doublet-action","doublet-rate","qc","nmads", gsub("_", "-", limits),"nfeatures","npcs","dims","resolution","seed","markers")
-  short <- c("-o"="--outdir","-c"="--config","-n"="--name","-j"="--cores")
-  opt <- list(command = cmd)
-  argv <- argv[-1]
-  if (cmd=="cache") {
-    if (!length(argv) || !argv[1] %in% c("info","clean")) fail("Choose cache info or cache clean")
-    opt$action <- argv[1]
-    argv <- argv[-1]
+# Convert the explicit CLI overrides into the same types used by YAML.
+normalize_options <- function(opt) {
+  cmd <- opt$command
+  if (cmd=="plot") {
+    if (grepl(",[[:space:]]*$",opt$genes)) fail("Supply --genes GENE1,GENE2")
+    opt$genes <- unique(trimws(strsplit(opt$genes,",",fixed=TRUE)[[1]]))
+    if (!length(opt$genes) || any(!nzchar(opt$genes))) fail("Missing gene name")
   }
-  while (length(argv)) {
-    arg <- argv[1]
-    argv <- argv[-1]
-    if (arg %in% names(short)) arg <- short[[arg]]
-    if (!startsWith(arg, "-")) {
-      if (!is.null(opt$input)) fail("Expected just one input")
-      opt$input <- arg
-      next
-    }
-    key <- sub("^--", "", arg)
-    if (key=="diff" && length(argv)>=2L) {
-      opt$diff <- argv[1:2]
-      argv <- argv[-c(1,2)]
-    } else if (key %in% flags) opt[[key]] <- TRUE
-    else if (key %in% values && length(argv) && !startsWith(argv[1], "--")) {
-      opt[[key]] <- argv[1]
-      argv <- argv[-1]
-    } else fail("Unknown option or missing value: ", arg, ". Try cellsnake ",cmd," --help.")
-  }
-  if (cmd=="run" && any(c("genes","diff") %in% names(opt))) fail("Unsupported run option")
-  if (cmd != "run") {
-    targets <- c("name","analyses","all-analyses","dry-run","verify")
-    allowed <- switch(cmd, doctor="verbose", example="input", init=c("input","config","full"), config=c("name","diff"),
-                      history="name",status="verify",cache=c("action","dry-run"),
-                      export=,report=targets,plot=c(targets,"genes","format"),NULL)
-    if (!is.null(opt$diff) && !is.null(opt$name)) fail("Choose --name or --diff")
-    if (cmd=="plot") {
-      if (is.null(opt$genes) || grepl(",[[:space:]]*$",opt$genes)) fail("Supply --genes GENE1,GENE2")
-      opt$genes <- unique(trimws(strsplit(opt$genes,",",fixed=TRUE)[[1]]))
-      if (any(!nzchar(opt$genes))) fail("Missing gene name")
-      if (!is.null(opt$format)) checked("output","format",opt$format)
-    }
-    extra <- setdiff(names(opt), c("command","outdir",allowed))
-    if (length(extra)) fail("Unsupported option for ", cmd, ": ", extra[1])
-  }
-  if (!is.null(opt$until) && opt$until != "qc") fail("Only --until qc is supported")
-  if (sum(c("name","analyses","all-analyses") %in% names(opt)) > 1) fail("Select analyses once")
-  if (!is.null(opt$full) && cmd != "init") fail("--full belongs to init")
-  if (isTRUE(opt$joint) && isTRUE(opt$independent)) fail("Choose --joint or --independent")
-  if (isTRUE(opt$independent)) opt$mode <- "independent"
-  if (isTRUE(opt$joint)) opt$mode <- "joint"
   if (!is.null(opt$resolutions)) {
     text <- opt$resolutions
     if (!nzchar(trimws(text)) || grepl(",[[:space:]]*$",text)) fail("Missing resolution")

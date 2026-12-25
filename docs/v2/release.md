@@ -1,37 +1,51 @@
 # CellSnake 2.0.0
 
-## Install on Linux
+CellSnake uses Python for the command line, Snakemake for scheduling and R for all analysis. The package includes the workflow, configuration defaults and execution profiles. Python passes command options to R. It never loads count matrices or converts Seurat objects to AnnData.
 
-Use **Linux x86-64** with Conda, Mamba or micromamba. Run this command from the CellSnake 2.0.0 source directory.
+## Bioconda
+
+For a new installation on Linux x86-64, use [Bioconda](https://anaconda.org/bioconda/cellsnake) to install the complete environment. The version pin prevents installing an older 0.x release. If your channel has yet to publish 2.0.0, follow the wheel instructions below.
 
 ```bash
-./install
+conda create -n cellsnake -c conda-forge -c bioconda cellsnake=2.0.0
+conda activate cellsnake
+cellsnake doctor
 ```
 
-If you have a source checkout, the same command works from the repository root. For a [release download](https://github.com/sinanugur/cellsnake/releases), choose the versioned CellSnake tarball and its checksum. Verify and unpack them before installing.
+When you see **Core ready**, continue to the [quickstart](tutorial.md). Use a fresh environment and [migrate existing projects](migration.md) when upgrading from 0.x.
+
+## PyPI
+
+The [Python package](https://pypi.org/project/cellsnake/) includes the CLI and analysis scripts. Use the following command once 2.0.0 is available on PyPI.
 
 ```bash
-sha256sum -c cellsnake-2.0.0.tar.gz.sha256
+python -m pip install cellsnake==2.0.0
+cellsnake doctor
+```
+
+The CLI uses only the Python standard library. Help and version checks work without R. Analysis needs `Rscript` and Snakemake 9 on PATH. If Snakemake is missing, use `python -m pip install 'cellsnake[snakemake]==2.0.0'` with Python 3.11 or newer. Pip cannot supply R packages.
+
+The tested core includes R 4.3, Seurat 5, SeuratObject 5, Matrix, jsonlite, yaml, digest, filelock, hdf5r, uwot, RcppAnnoy and irlba. Check versions with `cellsnake doctor --verbose`.
+
+## Install a release wheel
+
+Download the wheel from a [release](https://github.com/sinanugur/cellsnake/releases) or the `cellsnake-package` artifact of a [CI run](https://github.com/sinanugur/cellsnake/actions/workflows/release-checks.yml). In a prepared environment, run the following from the download directory. No source checkout is required.
+
+```bash
+sha256sum -c cellsnake-2.0.0-py3-none-any.whl.sha256
+python -m pip install cellsnake-2.0.0-py3-none-any.whl
+cellsnake doctor
+```
+
+For a fresh, reproducible Linux installation, extract the matching source distribution beside the wheel. Its explicit lock includes Python, R and Snakemake. Use a recent pip (22.3 or newer) from your existing Python installation to install the wheel into the locked environment without changing its dependencies.
+
+```bash
 tar -xzf cellsnake-2.0.0.tar.gz
-cd cellsnake-2.0.0
-./install
+conda create -p "$PWD/cellsnake-env" --file cellsnake-2.0.0/locks/linux-64.txt
+python -m pip --python "$PWD/cellsnake-env/bin/python" install --no-index --no-deps cellsnake-2.0.0-py3-none-any.whl
+conda activate "$PWD/cellsnake-env"
+cellsnake doctor
 ```
-
-The installer uses the pinned dependencies in `locks/linux-64.txt`. It creates a private environment in `~/.local/share/cellsnake/2.0.0` and a command at `~/.local/bin/cellsnake`. The first installation needs network access or a populated package cache. Analysis, the synthetic example and reports work offline.
-
-If your shell cannot find the command, or finds an older one, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file and open a new terminal. Check `cellsnake --version` and continue to the [quickstart](tutorial.md).
-
-## Existing environments and upgrades
-
-The installer leaves existing commands and environments untouched. To keep several versions side by side, create and activate a separate environment. Use `./install --active` to install into that environment. Reactivate it whenever you want to use this copy.
-
-```bash
-conda create -n cellsnake-2.0.0 --file locks/linux-64.txt
-conda activate cellsnake-2.0.0
-./install --active
-```
-
-Use the [migration guide](migration.md) for existing studies. The Bioconda and Docker counters on GitHub include historical versions. Check the version before starting a new project.
 
 ## Optional R packages
 
@@ -54,13 +68,13 @@ To use a single existing Slurm allocation, activate the environment on the alloc
 
 ### One job per stage
 
-For separate jobs per stage, install the [Snakemake Slurm executor](https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html) and its jobstep helper into a copy of the locked environment. The add-on lock targets the exact core lock.
+For separate jobs per stage, install the [Snakemake Slurm executor](https://snakemake.github.io/snakemake-plugin-catalog/plugins/executor/slurm.html) and its jobstep helper into a copy of the locked environment. Start in the extracted source directory with the wheel one directory above it. The add-on lock targets the exact core lock.
 
 ```bash
-micromamba create -y -n cellsnake-slurm -f locks/linux-64.txt
-micromamba install -y -n cellsnake-slurm -f locks/slurm-addon-linux-64.txt
-micromamba activate cellsnake-slurm
-./install --active
+micromamba create -y -p "$PWD/cellsnake-slurm" -f locks/linux-64.txt
+micromamba install -y -p "$PWD/cellsnake-slurm" -f locks/slurm-addon-linux-64.txt
+python -m pip --python "$PWD/cellsnake-slurm/bin/python" install --no-index --no-deps ../cellsnake-2.0.0-py3-none-any.whl
+micromamba activate "$PWD/cellsnake-slurm"
 cp -R cellsnake/profiles/slurm site-profile
 cellsnake run examples/metadata.csv -o slurm-smoke --profile site-profile --jobs 2 --until qc --dry-run
 ```

@@ -1,11 +1,11 @@
 # Static release checks and optional verification of independent benchmark runs.
 home <- normalizePath("cellsnake")
 source(file.path(home,"R/config.R"))
+source("tests/cli.R")
 release <- readLines(file.path(home,"VERSION"))
 stopifnot(length(release)==1L,identical(yaml::read_yaml("CITATION.cff")$version,release),
           any(grepl(paste0('version="',release,'"'),readLines("Dockerfile"),fixed=TRUE)),
-          all(file.access(c("install","bin/cellsnake"),1)==0L),
-          system2("bash",c("-n","install"))==0L,
+          file.access("bin/cellsnake",1)==0L,
           identical(system2("bin/cellsnake","--version",stdout=TRUE),release))
 stopifnot(identical(readLines("CHANGELOG.md",n=1L),paste("# CellSnake",release)),
           identical(readLines("docs/v2/release.md",n=1L),paste("# CellSnake",release)),

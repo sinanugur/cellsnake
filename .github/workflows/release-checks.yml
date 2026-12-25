@@ -32,59 +32,95 @@ jobs:
           name: cellsnake-manual
           path: cellsnake-*-manual.zip
           if-no-files-found: error
-  linux:
+  package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: mamba-org/setup-micromamba@v2
+      - uses: actions/setup-python@v5
         with:
-          environment-file: locks/linux-64.txt
-          environment-name: cellsnake
-          cache-downloads: true
-      - name: Build and verify the archive twice
-        shell: bash -el {0}
+          python-version: "3.11"
+      - name: Build and verify the PyPI distributions and Bioconda recipe
         run: |
-          Rscript --vanilla tools/release.R pack dist
-          Rscript --vanilla tools/release.R pack second
+          python -m pip install build setuptools==80.9.0 wheel==0.45.1 twine PyYAML
+          python -m unittest discover -s tests -p 'test_*.py'
+          python tools/release.py dist
+          python tools/release.py second
           cmp dist/*.tar.gz second/*.tar.gz
+          cmp dist/*.whl second/*.whl
           cmp dist/bioconda/meta.yaml second/bioconda/meta.yaml
-          cd dist
-          sha256sum -c *.sha256
-          tar -xzf cellsnake-*.tar.gz
-          diff -r --exclude=_build ../docs cellsnake-*/docs
-          cmp ../.readthedocs.yaml cellsnake-*/.readthedocs.yaml
-      - name: Test the extracted release and installed CLI
-        shell: bash -el {0}
+          python -m twine check --strict dist/*.tar.gz dist/*.whl
+          (cd dist && sha256sum -c *.sha256)
+          tar -xzf dist/cellsnake-*.tar.gz -C "$RUNNER_TEMP"
+          diff -r --exclude=_build docs "$RUNNER_TEMP"/cellsnake-*/docs
+          cmp .readthedocs.yaml "$RUNNER_TEMP"/cellsnake-*/.readthedocs.yaml
+      - name: Check source installation without R
         run: |
-          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
-          ./install
-          "$HOME/.local/bin/cellsnake" doctor
-          "$HOME/.local/bin/cellsnake" example -o "$RUNNER_TEMP/demo-input"
-          "$HOME/.local/bin/cellsnake" run "$RUNNER_TEMP/demo-input" -o "$RUNNER_TEMP/demo"
-          test -s "$RUNNER_TEMP/demo/results/default/seurat.rds"
-          ./install --active
-          "$CONDA_PREFIX/bin/cellsnake" doctor --verbose
-          "$CONDA_PREFIX/bin/cellsnake" run examples/metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
-          Rscript --vanilla tests/suite.R core
+          python -m pip install --no-deps --no-build-isolation dist/*.tar.gz
+          cd "$RUNNER_TEMP"
+          cellsnake --version
+          python -m cellsnake run --help
       - uses: actions/upload-artifact@v4
         with:
           name: bioconda-recipe
           path: dist/bioconda/meta.yaml
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
         with:
-          name: cellsnake-source
+          name: cellsnake-package
           path: |
             dist/*.tar.gz
-            dist/*.tar.gz.sha256
+            dist/*.whl
+            dist/*.sha256
           if-no-files-found: error
+  linux:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cellsnake-package
+          path: dist
+      - uses: actions/setup-python@v5
+        id: builder
+        with:
+          python-version: "3.11"
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: locks/linux-64.txt
+          environment-name: cellsnake
+          cache-downloads: true
+      - name: Run the installed wheel outside the source tree
+        shell: bash -el {0}
+        env:
+          BUILDER: ${{ steps.builder.outputs.python-path }}
+        run: |
+          "$BUILDER" -m pip --python "$CONDA_PREFIX/bin/python" install --no-index --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          cellsnake doctor --verbose
+          cellsnake example -o demo-input
+          cellsnake run demo-input -o demo
+          test -s demo/results/default/seurat.rds
+          cellsnake run -o demo --verify
+      - name: Run the core suite from the source distribution
+        shell: bash -el {0}
+        run: |
+          tar -xzf dist/cellsnake-*.tar.gz -C dist
+          cd "dist/cellsnake-$(cat cellsnake/VERSION)"
+          cellsnake run examples/metadata.csv --until qc -o "$RUNNER_TEMP/installed example"
+          Rscript --vanilla tests/suite.R core
   doublets:
+    needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cellsnake-package
+          path: dist
       - uses: mamba-org/setup-micromamba@v2
         with:
           environment-file: locks/linux-64.txt
@@ -93,7 +129,6 @@ jobs:
       - name: Test the optional detector in a separate environment
         shell: bash -el {0}
         run: |
-          Rscript --vanilla tools/release.R pack dist
           tar -xzf dist/cellsnake-*.tar.gz -C dist
           cd "dist/cellsnake-$(cat cellsnake/VERSION)"
           micromamba install -y -n cellsnake -c conda-forge -c bioconda bioconductor-scdblfinder
@@ -113,7 +148,7 @@ jobs:
   draft:
     # A version tag can prepare a draft. Publishing it is a separate decision.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v2.')
-    needs: [documentation, linux, doublets, container]
+    needs: [documentation, package, linux, doublets, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -140,7 +175,7 @@ jobs:
           git for-each-ref --format='%(contents)' "$ref" > release-notes.md
           test -s release-notes.md
           cd dist
-          sha256sum -c "cellsnake-$version.tar.gz.sha256"
+          sha256sum -c *.sha256
           unzip -tq "cellsnake-$version-manual.zip"
       - name: Prepare a GitHub release for review
         env:
@@ -151,4 +186,5 @@ jobs:
           if [[ "$version" == *rc* ]]; then flags+=(--prerelease); fi
           gh release create "v$version" "${flags[@]}" --title "CellSnake $version" \
             --notes-file release-notes.md "dist/cellsnake-$version.tar.gz" \
-            "dist/cellsnake-$version.tar.gz.sha256" "dist/cellsnake-$version-manual.zip"
+            "dist/cellsnake-$version.tar.gz.sha256" "dist/cellsnake-$version-manual.zip" \
+            dist/*.whl dist/*.whl.sha256

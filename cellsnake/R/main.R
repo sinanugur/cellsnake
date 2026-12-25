@@ -1,7 +1,5 @@
 # Keep user paths relative to the calling directory until the project is selected.
 main <- function(opt) {
-  if (opt$command == "help") return(help(opt$topic))
-  if (opt$command %in% c("--version","version")) return(writeLines(release))
   if (opt$command=="example") {
     dataset <- fallback(opt$input,"demo")
     if (!dataset %in% c("demo","pbmc")) fail("Choose cellsnake example demo or cellsnake example pbmc.")
@@ -14,7 +12,7 @@ main <- function(opt) {
   }
   if (opt$command == "doctor") {
     cat("CellSnake",release,"\n")
-    if (!nzchar(Sys.which("snakemake"))) fail("Missing snakemake on PATH")
+    if (!nzchar(Sys.which("snakemake"))) fail("Missing Snakemake 9. Activate the Bioconda environment or install the cellsnake[snakemake] extra.")
     snake <- system2("snakemake","--version",stdout=TRUE)
     runtime <- versions()
     cat("R",runtime["R"],"| Seurat",runtime["Seurat"],"| Snakemake",snake,"\n")
