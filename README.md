@@ -28,6 +28,8 @@ python -m pip install cellsnake==2.0.0
 
 These commands require version 2.0.0 on the selected channel. For a pre-release build, use the [wheel instructions](docs/v2/release.md#install-a-release-wheel).
 
+**[Docker](docs/v2/release.md#docker)** builds a Linux image for AMD64 or ARM64 from this repository. On Windows, use Docker Desktop in Linux container mode.
+
 ## Quick start
 
 Put one filtered Cell Ranger output per sample in `data/`, for example `data/donor1/` and `data/donor2/`. A single sample works too.

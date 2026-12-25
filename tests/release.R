@@ -28,19 +28,26 @@ stopifnot(any(grepl("cellsnake run data/ -o study",overview,fixed=TRUE)),
           any(grepl("cellsnake run --help",overview,fixed=TRUE)),
           any(grepl("--integrate",options_help,fixed=TRUE)),
           any(grepl("--until qc",options_help,fixed=TRUE)))
-core <- readLines("locks/linux-64.txt")
-addon <- readLines("locks/slurm-addon-linux-64.txt")
-for (lock in list(core,addon)) {
-  stopifnot(identical(lock[2],"@EXPLICIT"),!anyDuplicated(lock),
-            all(grepl("^https://conda[.]anaconda[.]org/(conda-forge|bioconda)/(linux-64|noarch)/[^/]+#[0-9a-f]{32}$",
-                      lock[-(1:2)])))
+read_lock <- function(platform,prefix="") {
+  lock <- readLines(paste0("locks/",prefix,platform,".txt"))
+  pattern <- paste0("^https://conda[.]anaconda[.]org/(conda-forge|bioconda)/(",
+                    platform,"|noarch)/[^/]+#[0-9a-f]{32}$")
+  stopifnot(identical(lock[1],paste("# platform:",platform)),
+            identical(lock[2],"@EXPLICIT"),!anyDuplicated(lock),
+            all(grepl(pattern,lock[-(1:2)])))
+  lock
 }
-stopifnot(!any(grepl("slurm|scdblfinder|xgboost",core,ignore.case=TRUE)),
-          sum(grepl("/snakemake-executor-plugin-slurm",addon))==2L)
-for (spec in yaml::read_yaml("environment.yml")$dependencies) {
-  parts <- strsplit(spec,"=",fixed=TRUE)[[1]]
-  prefix <- paste0("/",parts[1],"-",if (length(parts)>1L) parts[2] else "")
-  stopifnot(any(grepl(prefix,core,fixed=TRUE)))
+addon <- read_lock("linux-64","slurm-addon-")
+stopifnot(sum(grepl("/snakemake-executor-plugin-slurm",addon))==2L)
+for (platform in c("linux-64","linux-aarch64")) {
+  core <- read_lock(platform)
+  stopifnot(!any(grepl("slurm|scdblfinder|xgboost",core,ignore.case=TRUE)),
+            any(grepl(paste0("/",platform,"/python-3."),core,fixed=TRUE)))
+  for (spec in yaml::read_yaml("environment.yml")$dependencies) {
+    parts <- strsplit(spec,"=",fixed=TRUE)[[1]]
+    prefix <- paste0("/",parts[1],"-",if (length(parts)>1L) parts[2] else "")
+    stopifnot(any(grepl(prefix,core,fixed=TRUE)))
+  }
 }
 for (profile in c("local","slurm")) {
   settings <- yaml::read_yaml(file.path(home,"profiles",profile,"config.yaml"))

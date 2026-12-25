@@ -1,4 +1,4 @@
-"""Offline release checks. The publishing test replaces the GitHub CLI with fixtures."""
+"""Offline release checks with fixtures for GitHub and Docker."""
 
 import hashlib
 import json
@@ -14,6 +14,7 @@ from tools.release import recipe
 
 
 WORKFLOW = Path(".github/workflows/publish-pypi.yml")
+DOCKER_WORKFLOW = Path(".github/workflows/publish-docker.yml")
 
 
 class ReleaseTests(unittest.TestCase):
@@ -28,6 +29,55 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(meta["extra"]["recipe-maintainers"], ["sinanugur"])
         self.assertEqual(meta["build"]["run_exports"], ['{{ pin_subpackage("cellsnake", max_pin="x") }}'])
         self.assertIn("test -s study/results/default/seurat.rds", meta["test"]["commands"])
+
+    @unittest.skipUnless(DOCKER_WORKFLOW.exists(), "Publishing workflow is only in the Git checkout")
+    def test_docker_release(self):
+        workflow = yaml.load(DOCKER_WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(workflow["on"], {"release": {"types": ["published"]}})
+        jobs = workflow["jobs"]
+        matrix = jobs["build"]["strategy"]["matrix"]["include"]
+        self.assertEqual({item["arch"]: item["runner"] for item in matrix},
+                         {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"})
+        self.assertEqual(jobs["publish"]["needs"], "build")
+        check = next(step["run"] for step in jobs["build"]["steps"] if "run" in step)
+        version = Path("cellsnake/VERSION").read_text().strip()
+        for tag in ("v" + version, "v0.0.0"):
+            result = subprocess.run(["bash", "-e", "-c", check], env={**os.environ, "GITHUB_REF_NAME": tag})
+            self.assertEqual(result.returncode == 0, tag == "v" + version)
+
+        publish = jobs["publish"]["steps"][-1]["run"]
+        stub = """
+        gh() { echo 42; }
+        docker() {
+          case "$3" in
+            create) echo "$@" ;;
+            inspect) echo "$MANIFEST" ;;
+            *) return 1 ;;
+          esac
+        }
+        """
+        manifest = {"manifests": [{"platform": {"os": "linux", "architecture": arch}}
+                                  for arch in ("arm64", "amd64")]}
+        env = dict(os.environ, IMAGE="example/cellsnake", GITHUB_REPOSITORY="example/cellsnake",
+                   GITHUB_REF_NAME="v2.0.1", MANIFEST=json.dumps(manifest), RELEASE_ID="42",
+                   PRERELEASE="false", AMD64="sha256:aaa", ARM64="sha256:bbb")
+        for case, overrides in {
+            "current": {}, "older": {"RELEASE_ID": "41"},
+            "prerelease": {"PRERELEASE": "true", "GITHUB_REF_NAME": "v2.0.2rc1"},
+            "missing digest": {"ARM64": ""}, "incomplete image": {"MANIFEST": '{"manifests":[]}'},
+        }.items():
+            with self.subTest(case=case):
+                settings = {**env, **overrides}
+                result = subprocess.run(["bash", "-c", stub + publish], env=settings,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, case in ("current", "older", "prerelease"))
+                if case == "missing digest":
+                    self.assertNotIn("create", result.stdout)
+                elif result.returncode == 0:
+                    self.assertIn("example/cellsnake:" + settings["GITHUB_REF_NAME"][1:], result.stdout)
+                    self.assertEqual("example/cellsnake:latest" in result.stdout, case == "current")
+                    for arch in ("AMD64", "ARM64"):
+                        self.assertIn("example/cellsnake@" + settings[arch], result.stdout)
 
     @unittest.skipUnless(WORKFLOW.exists(), "Publishing workflow is only in the Git checkout")
     def test_publishing_gate(self):

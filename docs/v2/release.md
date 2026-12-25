@@ -83,13 +83,22 @@ Set the site account, partition and resource limits in `site-profile/config.yaml
 
 ## Docker
 
-The Dockerfile uses the same core lock and performs a build-time capability check. The [micromamba base image](https://micromamba-docker.readthedocs.io/en/latest/quick_start.html) activates the environment at startup. The example uses a read-only source mount and a disposable project inside the container. For a real analysis, mount a writable output directory and point `-o` there.
+From the repository root, build for the Docker engine's architecture. The Dockerfile selects `locks/linux-64.txt` for Linux AMD64 (Intel or AMD) and `locks/linux-aarch64.txt` for Linux ARM64 (including Apple silicon with Docker Desktop). Each build runs `cellsnake doctor`.
+
+On Windows, use [Docker Desktop with WSL 2](https://docs.docker.com/desktop/features/wsl/) in Linux container mode. The same commands work in PowerShell and in a WSL shell.
 
 ```bash
-docker build --platform linux/amd64 -t cellsnake:2.0.0 .
+docker build -t cellsnake:2.0.0 .
 docker run --rm --network none cellsnake:2.0.0 cellsnake doctor
-docker run --rm --network none -v "$PWD:/work:ro" -w /work cellsnake:2.0.0 cellsnake run examples/metadata.csv -o /tmp/smoke --until qc
 ```
+
+The [micromamba base image](https://micromamba-docker.readthedocs.io/en/latest/quick_start.html) activates the environment at startup. This example mounts the source read-only and writes disposable results inside the container. To keep results, mount a writable output directory and point `-o` there.
+
+```bash
+docker run --rm --network none -v "${PWD}:/work:ro" -w /work cellsnake:2.0.0 cellsnake run examples/metadata.csv -o /tmp/smoke --until qc
+```
+
+To build for a specific machine, add `--platform linux/amd64` or `--platform linux/arm64` to `docker build`. For releases published with the Docker workflow, pull the version tag from [Docker Hub](https://hub.docker.com/r/sinanugur/cellsnake/tags) without the leading `v`. Docker selects the matching architecture from the [multi-platform image](https://docs.docker.com/build/building/multi-platform/). The `latest` tag tracks the current stable release.
 
 ## Validation history
 

@@ -12,11 +12,20 @@
 | Workflow filename | `publish-pypi.yml` |
 | Environment | `pypi` |
 
-Only the publishing job requests an OpenID Connect token. Leave PyPI passwords and API tokens out of the repository.
+Only the PyPI publishing job requests an OpenID Connect token. Leave PyPI passwords and API tokens out of the repository.
+
+### Docker Hub
+
+1. Create a [Docker Hub personal access token](https://app.docker.com/settings/personal-access-tokens) for `sinanugur` with Read and Write access.
+2. Create a [GitHub environment](https://github.com/sinanugur/cellsnake/settings/environments) named `dockerhub`. Restrict deployments to release tags matching `v*` and add the token as an environment secret named `DOCKERHUB_TOKEN`. Leave required reviewers off for automatic publishing.
+
+Publishing a GitHub release starts [Publish cellsnake to Docker Hub](https://github.com/sinanugur/cellsnake/actions/workflows/publish-docker.yml). A tag push or a draft alone does not start it. The release tag must be `v` followed by the version in `cellsnake/VERSION` at that commit.
+
+The workflow builds on native Linux AMD64 and ARM64 runners. Both builds must succeed before it publishes a shared tag such as `sinanugur/cellsnake:2.0.1`. Prereleases get only their version tag. The current stable GitHub release also gets `latest`. After publication, check the workflow summary and inspect the image with `docker buildx imagetools inspect sinanugur/cellsnake:2.0.1`, substituting the release version.
 
 ## Stable release
 
-1. Merge the tested changes into `main`. Verify all six release checks on the commit to be tagged and check the hosted documentation. The manual workflow must be present on the default branch.
+1. Merge the tested changes into `main`. Verify all release checks, including both native Docker builds, on the commit to be tagged and check the hosted documentation. The manual workflow must be present on the default branch.
 2. Create an annotated tag matching `v` plus the contents of `cellsnake/VERSION`. Its message becomes the release notes. Push that tag and wait for the **cellsnake release checks** run on the tag, including the GitHub draft job.
 3. Review the draft and its source distribution, wheel, checksums and offline manual. Record the numeric tag run ID from the Actions URL. Use these artifacts throughout. Local `dist/` files can be from an earlier build with the same version.
 4. Dispatch the PyPI workflow on the stable tag using the GitHub CLI. For example, after setting `RUN_ID` to the tag run ID for 2.0.0, run

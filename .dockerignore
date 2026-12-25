@@ -13,4 +13,5 @@
 !cellsnake/workflow/**
 !locks/
 !locks/linux-64.txt
+!locks/linux-aarch64.txt
 !LICENSE

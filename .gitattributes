@@ -1,0 +1,2 @@
+bin/cellsnake text eol=lf
+locks/*.txt text eol=lf
