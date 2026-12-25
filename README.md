@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/_static/cellsnake-logo-blue-small.png" alt="CellSnake" width="400">
+  <img src="docs/_static/cellsnake-logo-blue-small.png" alt="cellsnake" width="400">
 </p>
 
 [![Release](https://img.shields.io/github/v/release/sinanugur/cellsnake?include_prereleases&sort=date)](https://github.com/sinanugur/cellsnake/releases)
@@ -9,11 +9,11 @@
 [![Bioconda downloads](https://img.shields.io/conda/dn/bioconda/cellsnake?label=Bioconda%20downloads)](https://anaconda.org/bioconda/cellsnake)
 [![Docker pulls](https://img.shields.io/docker/pulls/sinanugur/cellsnake)](https://hub.docker.com/r/sinanugur/cellsnake)
 
-Analyze single-cell RNA sequencing data with one command. CellSnake checks each sample separately, clusters cells together with Seurat v5, and produces an offline report, marker tables and a Seurat object.
+Analyze single-cell RNA sequencing data with one command. cellsnake checks each sample separately, clusters cells together with Seurat v5, and produces an offline report, marker tables and a Seurat object.
 
 ## Installation
 
-**Bioconda** installs CellSnake, R, Seurat v5 and Snakemake together on Linux x86-64.
+**Bioconda** installs cellsnake, R, Seurat v5 and Snakemake together on Linux x86-64.
 
 ```bash
 conda create -n cellsnake -c conda-forge -c bioconda cellsnake=2.0.0
@@ -53,7 +53,7 @@ cellsnake run -o study --name integrated --integrate rpca
 | `--until qc` | Stop after quality control. |
 | `--species mouse` | Use mouse gene patterns. The default is human. |
 | `--independent` | Analyze samples separately. |
-| `--resolution 1.2` | Change the clustering resolution. The default is 0.8. |
+| `--resolution auto` | Choose a resolution by cluster stability, or set a number. The default is 0.8. |
 | `--markers wilcox` | Run Wilcoxon tests for cluster markers. |
 | `--cores 4` | Use up to four CPU cores. |
 

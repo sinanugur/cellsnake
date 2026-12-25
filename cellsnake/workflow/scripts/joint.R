@@ -50,7 +50,7 @@ preprocess <- function(inputs, settings, dest) {
   rm(parts)
   if (nrow(meta) < 6L) stop("At least six retained cells are required for a joint analysis.")
   object <- CreateSeuratObject(counts = if (length(matrices) == 1) matrices[[1]] else matrices,
-                               project = "CellSnake", meta.data = meta)
+                               project = "cellsnake", meta.data = meta)
   rm(matrices)
   stopifnot(identical(colnames(object), rownames(meta)))
   object$orig.ident <- object$sample

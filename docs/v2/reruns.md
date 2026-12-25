@@ -22,6 +22,9 @@ A successful single-analysis run makes that name active, marked with `*` in `lis
 |---|---|
 | Same inputs and settings | No new numerical jobs |
 | Additional resolution | New clustering on the existing graph |
+| Automatic selection | Reuse partitions and stability scores. Compute markers only for the selected partition if missing |
+| More stability repetitions | Extend the longest compatible shorter run in the cache |
+| Different stability tolerance | Reuse scores. Refinement may request new candidates and the winner may change |
 | Different primary resolution | Reuse or create that partition and recalculate its markers |
 | Marker method | New marker stage, with original preprocessing, graph and embedding |
 | Output format or RDS compression | Refresh deliverables only |

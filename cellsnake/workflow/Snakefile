@@ -12,9 +12,9 @@ rule artifact:
     output:
         directory(".cellsnake/cache/{stage}/{key}")
     wildcard_constraints:
-        stage="import|metrics|decide|doublets|doublet_qc|preprocess|integration|neighbors|embedding|cluster|markers|wilcox",
+        stage="import|metrics|decide|doublets|doublet_qc|preprocess|integration|neighbors|embedding|cluster|stability|markers|wilcox",
         key="[a-f0-9]{64}"
     message:
-        "CellSnake · {wildcards.stage} · {wildcards.key}"
+        "cellsnake · {wildcards.stage} · {wildcards.key}"
     shell:
         "Rscript --vanilla {runner:q} {plan:q} {wildcards.key:q} {output:q}"

@@ -68,6 +68,7 @@ checked <- function(section, key, value) {
   field <- paste(section, key, sep = ".")
   if (!key %in% names(defaults[[section]])) fail("Unknown setting ", field)
   ref <- defaults[[section]][[key]]
+  if (field == "clustering.resolution" && identical(value,"auto")) return(value)
   if (section == "qc" && key %in% limits) return(threshold(value, key))
   if (is.null(ref) && is.null(value)) return(NULL)
   if (field == "clustering.resolutions") {
@@ -97,6 +98,24 @@ checked <- function(section, key, value) {
   value
 }
 
+auto_options <- function(base, patch) {
+  if (!is.list(patch) || (length(patch) && is.null(names(patch))))
+    fail("Expected mapping for clustering.auto")
+  for (key in names(patch)) {
+    field <- paste0("clustering.auto.",key)
+    x <- patch[[key]]
+    if (!scalar(x)) fail("Invalid ",field)
+    base[[key]] <- switch(key,
+      method = if (identical(x,"jaccard")) x else fail("Invalid ",field),
+      fraction = number(x,field,.Machine$double.eps,1-.Machine$double.eps,FALSE),
+      repetitions = number(x,field,2,1000),
+      tolerance = number(x,field,0,1,FALSE),
+      adaptive = if (is.logical(x)) x else fail("Invalid ",field),
+      fail("Unknown setting ",field))
+  }
+  base
+}
+
 overlay <- function(base, patch, shared = FALSE) {
   if (!is.list(patch) || (length(patch) && is.null(names(patch)))) fail("Expected a YAML mapping")
   for (section in names(patch)) {
@@ -105,8 +124,11 @@ overlay <- function(base, patch, shared = FALSE) {
       fail("Unexpected configuration section: ", section)
     fields <- patch[[section]]
     if (!is.list(fields) || (length(fields) && is.null(names(fields)))) fail("Expected mapping for ", section)
-    for (key in names(fields))
-      base[[section]][key] <- list(checked(section, key, fields[[key]]))
+    for (key in names(fields)) {
+      if (section=="clustering" && key=="auto")
+        base$clustering$auto <- auto_options(base$clustering$auto,fields$auto)
+      else base[[section]][key] <- list(checked(section, key, fields[[key]]))
+    }
   }
   base
 }

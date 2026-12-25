@@ -1,10 +1,10 @@
 # Migrating from 0.x
 
-CellSnake 2.0 ships its Python CLI, R analysis code and Snakemake workflow together. The new project format starts from the original cell-called matrices. Keep the original software, configuration and results together if you need to reproduce a 0.x analysis.
+cellsnake 2.0 ships its Python CLI, R analysis code and Snakemake workflow together. The new project format starts from the original cell-called matrices. Keep the original software, configuration and results together if you need to reproduce a 0.x analysis.
 
 ## Recreate a study
 
-1. [Install CellSnake 2.0](release.md) into a fresh environment. Leave the old checkout and its submodule untouched.
+1. [Install cellsnake 2.0](release.md) into a fresh environment. Leave the old checkout and its submodule untouched.
 2. Prepare a [sample sheet](inputs.md) with the original capture IDs, raw UMI counts, condition and donor metadata. Use a separate output directory.
 3. Review per-sample QC and compare retained cells with the historical analysis. Revisit thresholds before comparing downstream results.
 4. Start a baseline. Give each alternative a descriptive name. Compare the saved settings and outputs before retiring the earlier workflow.
@@ -16,7 +16,7 @@ cellsnake run -o study-v2 --name fine --from baseline --resolution 1.2
 cellsnake config -o study-v2 --diff baseline fine
 ```
 
-| Earlier workflow | CellSnake 2.0 |
+| Earlier workflow | cellsnake 2.0 |
 |---|---|
 | Python entry point and separate workflow checkout | Python CLI with a bundled R workflow and Snakemake profiles |
 | Parameter combinations in directory names | [Named analyses](reruns.md) in a single project |
@@ -28,4 +28,4 @@ Do not copy old configuration keys into the version 2 YAML. Start with `cellsnak
 
 ## Updating a release candidate project
 
-Back up the project and use a fresh 2.0.0 software prefix. Run `cellsnake run -o study --name baseline --dry-run` with your saved analysis name, then repeat without `--dry-run`. CellSnake refreshes reports and any affected checkpoints. Compatible numerical results are reused. After the refresh, [deferred export](reruns.md) uses the saved compression setting.
+Back up the project and use a fresh 2.0.0 software prefix. Run `cellsnake run -o study --name baseline --dry-run` with your saved analysis name, then repeat without `--dry-run`. cellsnake refreshes reports and any affected checkpoints. Compatible numerical results are reused. After the refresh, [deferred export](reruns.md) uses the saved compression setting.

@@ -1,5 +1,5 @@
 FROM mambaorg/micromamba:2.0.5
-LABEL org.opencontainers.image.title="CellSnake" \
+LABEL org.opencontainers.image.title="cellsnake" \
       org.opencontainers.image.version="2.0.0" \
       org.opencontainers.image.licenses="MIT"
 COPY --chown=$MAMBA_USER:$MAMBA_USER locks/linux-64.txt /tmp/core.lock

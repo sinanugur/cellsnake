@@ -1,9 +1,9 @@
-# Rscript --vanilla tests/integration.R qc|joint|formats|rerun|multisample|wilcox|doublets PROJECT
+# Rscript --vanilla tests/integration.R qc|joint|formats|rerun|multisample|wilcox|doublets|auto PROJECT
 args <- commandArgs(trailingOnly=TRUE)
 mode <- args[1]
 root <- args[2]
-if (length(args)!=2L || !mode %in% c("qc","joint","formats","rerun","multisample","wilcox","doublets"))
-  stop("Usage: Rscript --vanilla tests/integration.R qc|joint|formats|rerun|multisample|wilcox|doublets PROJECT")
+if (length(args)!=2L || !mode %in% c("qc","joint","formats","rerun","multisample","wilcox","doublets","auto"))
+  stop("Usage: Rscript --vanilla tests/integration.R qc|joint|formats|rerun|multisample|wilcox|doublets|auto PROJECT")
 fixture <- normalizePath("examples/two_samples")
 invoke <- function(..., expected=0L, verbose=TRUE) {
   args <- c(...)
@@ -15,7 +15,7 @@ invoke <- function(..., expected=0L, verbose=TRUE) {
   cat(paste(grep("cached,|^Results ",output,value=TRUE),collapse="\n"),"\n")
   output
 }
-if (!mode %in% c("rerun","wilcox") && dir.exists(root)) stop("Supply a fresh test project")
+if (!mode %in% c("rerun","wilcox","auto") && dir.exists(root)) stop("Supply a fresh test project")
 if (mode %in% c("qc","formats")) {
   data <- fixture
   if (mode=="formats") {
@@ -58,6 +58,29 @@ if (mode %in% c("qc","formats")) {
     stopifnot(identical(attr(failed,"status"),1L),any(grepl("snakemake.log",failed,fixed=TRUE)),
               !any(grepl("QC complete",failed)),!file.exists(file.path(broken,".cellsnake/pending.rds")))
   }
+} else if (mode=="auto") {
+  run <- invoke("run","--name","automatic","--from","default","--resolution","auto",
+                "--resolutions","0.5,1.1","--verify")
+  stopifnot(any(grepl("stability: 0 cached, 2 scheduled",run)),
+            sum(grepl("[1-9] scheduled",run))==1L)
+  path <- file.path(root,"results/automatic")
+  tab <- read.delim(file.path(path,"tables/resolution_selection.tsv"))
+  selected <- tab$resolution[tab$selected]
+  primary <- read.delim(file.path(path,"tables/resolution_summary.tsv"))
+  comparison <- read.delim(file.path(root,"results/comparison.tsv"))
+  info <- yaml::read_yaml(file.path(path,"parameters.yaml"))
+  suppressPackageStartupMessages(library(SeuratObject))
+  obj <- readRDS(file.path(path,"seurat.rds"))
+  stopifnot(identical(tab$resolution,c(.5,1.1)),length(selected)==1L,all(tab$repetitions==10L),
+            selected==primary$resolution[primary$primary],selected==info$effective$resolution,
+            info$config$clustering$resolution=="auto",selected==obj@misc$cellsnake$effective$resolution,
+            selected==comparison$resolution[comparison$analysis=="automatic"],
+            all(as.character(Idents(obj))==as.character(obj[[]][[paste0("RNA_snn_res.",selected)]])),
+            all(file.exists(file.path(path,c("tables/cluster_stability.tsv",
+                "figures/resolution_stability.png","figures/cluster_stability.png")))),
+            any(grepl("Automatic resolution selection",readLines(file.path(path,"report.html")))))
+  warm <- invoke("run","--name","automatic","--verify","--dry-run")
+  stopifnot(any(grepl("stability: 2 cached, 0 scheduled",warm)),!any(grepl("[1-9] scheduled",warm)))
 } else if (mode=="wilcox") {
   changed <- invoke("run","--name","wilcoxon","--from","default","--markers","wilcox")
   info <- yaml::read_yaml(file.path(root,"results/wilcoxon/parameters.yaml"))
@@ -109,7 +132,9 @@ if (mode %in% c("qc","formats")) {
   invisible(invoke("run","--until","qc","--qc","none","--nfeatures","100",
                    "--npcs","20","--dims","10","--resolution","0.5","-j","2"))
   finished <- invoke("run","-j","2",verbose=FALSE)
-  stopifnot(any(grepl("120 cells",finished)),any(grepl("seurat.rds",finished,fixed=TRUE)),
+  stopifnot(any(startsWith(finished,"cellsnake ")),
+            any(grepl("<small>cellsnake ",readLines(file.path(root,"results/default/report.html")),fixed=TRUE)),
+            any(grepl("120 cells",finished)),any(grepl("seurat.rds",finished,fixed=TRUE)),
             any(grepl("index.html",finished,fixed=TRUE)),any(grepl("Analysis complete",finished)))
   stopifnot(system2("Rscript", c("--vanilla","tests/verify_joint.R",
                    shQuote(file.path(root,"results/default")),shQuote(data)))==0L)

@@ -4,7 +4,7 @@ args <- commandArgs(trailingOnly=TRUE)
 path <- args[1]
 stopifnot(identical(readBin(file.path(path,"seurat.rds"),"raw",2L),as.raw(c(31,139))))
 obj <- readRDS(file.path(path,"seurat.rds"))
-stopifnot(obj@misc$cellsnake$config$output$rds_compression=="gzip")
+stopifnot(Project(obj)=="cellsnake",obj@misc$cellsnake$config$output$rds_compression=="gzip")
 ids <- colnames(obj)
 counts <- LayerData(obj, assay="RNA", layer="counts")
 data <- LayerData(obj, assay="RNA", layer="data")

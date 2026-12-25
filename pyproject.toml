@@ -45,10 +45,10 @@ cellsnake = [
 [project.readme]
 content-type = "text/markdown"
 text = """
-# CellSnake
+# cellsnake
 
 Run single-cell RNA analysis with Seurat v5 and Snakemake from the command line.
-CellSnake checks samples individually and produces a joint analysis, marker
+cellsnake checks samples individually and produces a joint analysis, marker
 tables, offline HTML reports and a complete Seurat object.
 
 This Python package includes the CLI, R scripts, profiles and workflow.

@@ -3,12 +3,13 @@ home <- normalizePath("cellsnake")
 source(file.path(home,"R/config.R"))
 source("tests/cli.R")
 release <- readLines(file.path(home,"VERSION"))
-stopifnot(length(release)==1L,identical(yaml::read_yaml("CITATION.cff")$version,release),
+cit <- yaml::read_yaml("CITATION.cff")
+stopifnot(length(release)==1L,identical(cit$title,"cellsnake"),identical(cit$version,release),
           any(grepl(paste0('version="',release,'"'),readLines("Dockerfile"),fixed=TRUE)),
           file.access("bin/cellsnake",1)==0L,
           identical(system2("bin/cellsnake","--version",stdout=TRUE),release))
-stopifnot(identical(readLines("CHANGELOG.md",n=1L),paste("# CellSnake",release)),
-          identical(readLines("docs/v2/release.md",n=1L),paste("# CellSnake",release)),
+stopifnot(identical(readLines("CHANGELOG.md",n=1L),paste("# cellsnake",release)),
+          identical(readLines("docs/v2/release.md",n=1L),paste("# cellsnake",release)),
           all(file.exists(c("tests/suite.R","cellsnake/R/examples.R","docs/v2/benchmarks.md",
                             "examples/config.yaml","examples/metadata.csv","docs/_static/cellsnake-logo-blue-small.png"))))
 sheet <- read.csv("examples/metadata.csv")

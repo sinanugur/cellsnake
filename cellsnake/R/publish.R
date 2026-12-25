@@ -11,7 +11,7 @@ html <- function(path, title, body) {
                h1,h2{letter-spacing:-.025em}a{color:#00685d}th,td{padding:.55em;border-bottom:1px solid #cee;text-align:left}
                th{background:#e6f4ef}table{display:block;overflow:auto}aside{background:#fff5dc;padding:1em}
                img{width:48%;min-width:min(100%,340px)}section{border-top:2px solid #167e75;margin-top:2rem}</style>',
-               paste0("<body><small>CellSnake ",release,"</small><h1>",esc(title),"</h1>"),
+               paste0("<body><small>cellsnake ",release,"</small><h1>",esc(title),"</h1>"),
                body,"</body></html>"),path)
 }
 html_table <- function(rows) {
@@ -85,8 +85,10 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   graph <- readRDS(file.path(branch$neighbors,"graph.rds"))
   umap <- readRDS(file.path(branch$embedding,"umap.rds"))
   partitions <- lapply(branch$partitions,function(path) readRDS(file.path(path,"clusters.rds")))
-  primary <- as.character(cfg$clustering$resolution)
-  ids <- partitions[[primary]]
+  choice <- attr(branch,"selection")
+  primary <- fallback(choice$resolution,cfg$clustering$resolution)
+  ids <- partitions[[as.character(primary)]]
+  stopifnot(!is.null(ids),identical(branch$cluster,branch$partitions[[as.character(primary)]]))
   cells <- colnames(object)
   stopifnot(all(vapply(partitions,function(x) identical(names(x),cells),logical(1))))
   for (index in list(names(ids),rownames(graph$nn),colnames(graph$nn),rownames(graph$snn),
@@ -135,8 +137,9 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   for (r in names(partitions))
     object[[paste0("RNA_snn_res.",r)]] <- factor(partitions[[r]])
   Idents(object) <- "seurat_clusters"
-  effective <- list(reduction=reduction,integration=integration_info,npcs=ncol(Embeddings(object,"pca")),dims=graph$dims,k=graph$k,
+  effective <- list(resolution=primary,reduction=reduction,integration=integration_info,npcs=ncol(Embeddings(object,"pca")),dims=graph$dims,k=graph$k,
                     n_neighbors=umap$k,nfeatures=length(VariableFeatures(object)))
+  if (!is.null(choice)) effective$selection <- choice[c("summary","warnings")]
   if (cfg$markers$method=="wilcox")
     effective$wilcox <- readRDS(file.path(branch$markers,"test.rds"))
   if (cfg$doublets$method=="scdblfinder")
@@ -181,8 +184,8 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
       draw_preview(dest,"figures/after_integration",cfg$output$format,
                    function() scatter(now,groups,toupper(method)),report))
   }
-  resolution_panel <- resolution_report(partitions,meta,cfg$clustering$resolution,
-                                        Embeddings(object,"umap"),dest,cfg$output$format,report)
+  resolution_panel <- resolution_report(partitions,meta,primary,
+                                        Embeddings(object,"umap"),dest,cfg$output$format,report,choice)
   notes <- NULL
   if (!is.null(branch$markers)) {
     ranked <- readRDS(file.path(branch$markers,"markers.rds"))
@@ -239,7 +242,7 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   if (report) html(file.path(dest,"report.html"), title, c(
     sprintf("<strong>%s · %s</strong>",cfg$analysis$mode,reduction),
     sprintf("<p>%d cells · %d samples · %d clusters · %d PCs used · resolution %s</p>",
-            ncol(object),nrow(metadata),nlevels(object$seurat_clusters),graph$dims,cfg$clustering$resolution),
+            ncol(object),nrow(metadata),nlevels(object$seurat_clusters),graph$dims,primary),
     if (export) '<a href="seurat.rds">Seurat object</a> · ',
     '<a href="tables/metadata.tsv">Cell metadata</a> · <a href="parameters.yaml">Settings</a>',
     if (!is.null(effective$doublets)) sprintf("<p>scDblFinder · %s · %d predicted doublets before QC across %d captures.</p>",

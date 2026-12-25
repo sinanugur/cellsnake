@@ -11,7 +11,7 @@ main <- function(opt) {
     return(invisible(NULL))
   }
   if (opt$command == "doctor") {
-    cat("CellSnake",release,"\n")
+    cat("cellsnake",release,"\n")
     if (!nzchar(Sys.which("snakemake"))) fail("Missing Snakemake 9. Activate the Bioconda environment or install the cellsnake[snakemake] extra.")
     snake <- system2("snakemake","--version",stdout=TRUE)
     runtime <- versions()
@@ -22,7 +22,7 @@ main <- function(opt) {
     if (length(absent)) fail("Missing core R packages: ",paste(absent,collapse=", "))
     if (!length(snake) || !startsWith(snake[1],"9.") ||
         !all(startsWith(runtime[c("Seurat","SeuratObject")],"5.")))
-      fail("CellSnake requires Snakemake 9, Seurat 5 and SeuratObject 5")
+      fail("cellsnake requires Snakemake 9, Seurat 5 and SeuratObject 5")
     cat("Core ready.\n")
     if (isTRUE(opt$verbose)) cat("scDblFinder",if (any(runtime[doublet_packages]=="missing")) "unavailable (optional)" else "installed","\n")
     return(invisible(NULL))
@@ -144,7 +144,7 @@ main <- function(opt) {
       doc <- selection$doc
       full_run <- is.null(opt$until)
       if (opt$command=="run") {
-        message("CellSnake ",release,if (dry) "  |  Dry run",if (!full_run) "  |  QC only")
+        message("cellsnake ",release,if (dry) "  |  Dry run",if (!full_run) "  |  QC only")
         message("Samples    ",length(samples$rows))
         for (name in names(selection$configs)) {
           cfg_run <- selection$configs[[name]]
@@ -155,8 +155,29 @@ main <- function(opt) {
       runtime <- versions()
       if (writing) saveRDS(list(selection=selection,samples=samples$table,software=runtime,options=opt),
                            file.path(run,"settings.rds"))
-      plan <- make_plan(samples,selection$configs,previous,full_run,runtime)
-      if (writing) saveRDS(plan,file.path(run,"plan.rds"))
+      # A cold auto run needs scores before it can name the marker input.
+      # All rounds share the transaction, scheduler log and history record.
+      for (phase in 1:3) {
+        plan <- make_plan(samples,selection$configs,previous,full_run,runtime,root,isTRUE(opt$verify))
+        if (writing) saveRDS(plan,file.path(run,"plan.rds"))
+        if (materialize || dry) break
+        schedule(plan,run,opt)
+        if (!plan$pending_selection) break
+        if (phase==3L) fail("Could not complete automatic resolution selection")
+        unchanged()
+        previous <- plan$sources
+      }
+      for (name in names(plan$branches)) {
+        b <- plan$branches[[name]]
+        units <- fallback(b$units,list(b))
+        for (i in seq_along(units)) {
+          choice <- attr(units[[i]],"selection")
+          if (is.null(choice)) next
+          message("Selected   ",name,if (!is.null(b$units)) paste0("/",names(units)[i]),
+                  "  |  resolution ",choice$resolution)
+          for (note in choice$warnings) message("  ",note)
+        }
+      }
       if (materialize) {
         setwd(root)
         for (name in names(plan$branches)) {
@@ -167,6 +188,12 @@ main <- function(opt) {
           signature <- analysis_signature(config,samples,plan$sources)
           if (is.null(record) || !identical(record$signature,signature))
             fail("Missing or outdated analysis ",name,". Run it first with cellsnake run --name ",name)
+          if (any(vapply(fallback(b$units,list(b)),function(u)
+              !is.null(u$stability) && is.null(u$cluster),logical(1)))) {
+            message(name," missing cached stages: stability")
+            if (!dry) fail("Run cellsnake run --name ",name," to repair the cache")
+            next
+          }
           if (!setequal(record$artifacts,branch_artifacts(plan,b)))
             fail("Cached software or workflow differs for ",name,". Refresh it with cellsnake run --name ",name)
           required <- unique(unlist(b,use.names=FALSE))
@@ -188,16 +215,14 @@ main <- function(opt) {
           }
         }
         if (dry) return(invisible(NULL))
-      } else {
-        if (dry) {
-          if (dir.exists(root)) setwd(root) else plan$jobs <- lapply(plan$jobs,function(job) {
-            job$dest <- file.path(root,job$dest)
-            job
-          })
-          schedule(plan,NULL,opt)
-          return(invisible(NULL))
-        }
-        schedule(plan,run,opt)
+      } else if (dry) {
+        if (dir.exists(root)) setwd(root) else plan$jobs <- lapply(plan$jobs,function(job) {
+          job$dest <- file.path(root,job$dest)
+          job
+        })
+        schedule(plan,NULL,opt)
+        if (plan$pending_selection) message("Further candidates and markers depend on the stability scores.")
+        return(invisible(NULL))
       }
       unchanged()
       if (opt$command!="plot") {

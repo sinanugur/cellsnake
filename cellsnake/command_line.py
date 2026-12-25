@@ -60,7 +60,7 @@ for the Seurat object.""",
     cache.add_argument("--dry-run", action="store_true", help="preview cleanup")
     doctor = command("doctor", "Check the R and Snakemake environment", False)
     doctor.add_argument("--verbose", action="store_true", help="list package versions")
-    command("version", "Show the CellSnake version", False)
+    command("version", "Show the cellsnake version", False)
 
     plot = command("plot", "Plot genes from saved results")
     plot.add_argument("--genes", required=True, metavar="A,B", help="gene names or feature IDs")
@@ -87,8 +87,8 @@ for the Seurat object.""",
     mode.add_argument("--independent", dest="mode", action="store_const", const="independent")
     analysis.add_argument("--integrate", choices=("none", "rpca", "cca"))
     analysis.add_argument("--batch", metavar="COLUMN", help="integration group (default: sample)")
-    analysis.add_argument("--resolution", help="primary clustering resolution (default: 0.8)")
-    analysis.add_argument("--resolutions", metavar="R1,R2", help="additional resolutions or none")
+    analysis.add_argument("--resolution", metavar="VALUE", help="positive number or auto for graph stability (default: 0.8)")
+    analysis.add_argument("--resolutions", metavar="R1,R2", help="extra resolutions, exact candidates for auto, or none to reset")
     analysis.add_argument("--markers", choices=("fast", "wilcox", "none"))
     for key in ("nfeatures", "npcs", "dims", "seed"):
         analysis.add_argument("--" + key, metavar="N")
@@ -127,7 +127,7 @@ def main(argv=None):
 
     rscript = shutil.which("Rscript")
     if not rscript:
-        print("cellsnake: Rscript not found. Activate the CellSnake Bioconda environment "
+        print("cellsnake: Rscript not found. Activate the cellsnake Bioconda environment "
               "or install R and Seurat v5. See https://cellsnake.readthedocs.io/", file=sys.stderr)
         return 1
     if options["command"] == "run" and "dry-run" not in options and not shutil.which("snakemake"):

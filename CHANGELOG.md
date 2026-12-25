@@ -1,13 +1,14 @@
-# CellSnake 2.0.0
+# cellsnake 2.0.0
 
-CellSnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seurat v5 analysis, marker tables, offline reports and portable Seurat objects. Start a new project for 0.x data.
+cellsnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seurat v5 analysis, marker tables, offline reports and portable Seurat objects. Start a new project for 0.x data.
 
 - Restore the Python command-line interface and package the R workflow, profiles and defaults in a PyPI wheel. Bioconda manages the complete runtime. Count matrices and Seurat objects stay in R.
 - Start with `cellsnake run data/ -o study`. Resume with `cellsnake run -o study` or use a new name to compare settings.
+- Choose a clustering resolution with `--resolution auto`. cellsnake scores subsamples of the cached graph in R and reports stability for each candidate and cluster. The default stays at 0.8.
 - Follow progress and see result paths in the terminal. Use `--verbose` for scheduler details and `--dry-run` to preview cache reuse.
 - Use `cellsnake example` for a small offline dataset or `cellsnake example pbmc` for the four-donor tutorial. Find sample sheets and settings under `examples/`.
 
-# CellSnake 2.0.0rc2
+# cellsnake 2.0.0rc2
 
 - Configure gzip or uncompressed Seurat exports per analysis with `--rds-compression`. Gzip remains the default. Changing compression reuses numerical checkpoints.
 - Announce the Wilcoxon backend and flag the potential cost of base R testing.
@@ -15,7 +16,7 @@ CellSnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seur
 - Add an offline regression suite, CI checks for the archive and container, and a checksum-verified download helper for four 10x PBMC datasets.
 - Refresh analyses made with RC1 using `cellsnake run` before deferred delivery. The output settings and Wilcoxon worker changed. Existing compatible numerical results remain reusable.
 
-# CellSnake 2.0.0rc1
+# cellsnake 2.0.0rc1
 
 - The R CLI and Snakemake workflow replace the 0.x Python package and external workflow checkout.
 - Named analyses share per-capture QC, numerical checkpoints and optional doublet predictions.

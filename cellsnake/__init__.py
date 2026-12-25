@@ -1,4 +1,4 @@
-"""CellSnake's command-line interface and bundled Seurat workflow."""
+"""cellsnake's command-line interface and bundled Seurat workflow."""
 
 from pathlib import Path
 

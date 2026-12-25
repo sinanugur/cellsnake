@@ -104,6 +104,7 @@ config_diff <- function(configs,pair) {
 
 # Include per-sample overrides and the association between samples and files.
 analysis_signature <- function(config,samples,sources) {
+  if (!identical(config$clustering$resolution,"auto")) config$clustering$auto <- NULL
   inputs <- lapply(samples$rows,function(row)
     list(sample=row$sample,kind=row$kind,overrides=row$overrides,
          hashes=unname(lapply(sources[row$files],"[[","sha"))))
@@ -187,7 +188,7 @@ cache_usage <- function(plan,state,clean,dry) {
   refs <- table(unlist(roots,use.names=FALSE))
   cache <- ".cellsnake/cache"
   stages <- c("import","metrics","decide","doublets","doublet_qc","preprocess","integration",
-              "neighbors","embedding","cluster","markers","wilcox")
+              "neighbors","embedding","cluster","stability","markers","wilcox")
   linked <- function(paths) any(nzchar(Sys.readlink(paths),keepNA=TRUE),na.rm=TRUE)
   if (linked(c(".cellsnake",cache))) fail("Refusing a linked cache")
   total <- shared <- reclaim <- 0

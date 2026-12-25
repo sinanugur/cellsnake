@@ -2,11 +2,11 @@
 
 **Do the same cells cluster together after donor integration?** In this example you will follow a donor-enriched cluster from QC through marker ranking, then compare two integration methods on the same retained cells.
 
-The figures and numbers below come from the first repetition of the **CellSnake 2.0.0rc1** benchmark. The commands use the 2.0 CLI. Different software environments can change partitions and cluster labels. Use the tables from your own run when interpreting a cluster.
+The figures and numbers below come from the first repetition of the **cellsnake 2.0.0rc1** benchmark. The commands use the 2.0 CLI. Different software environments can change partitions and cluster labels. Use the tables from your own run when interpreting a cluster.
 
 ## 1. Download four filtered matrices
 
-Start in a new directory with [CellSnake installed](release.md). Use a fresh `pbmc` project. Allow about 102 MiB for the inputs and several GiB for checkpoints, history and exported objects. The [benchmark](benchmarks.md) gives measured resource use.
+Start in a new directory with [cellsnake installed](release.md). Use a fresh `pbmc` project. Allow about 102 MiB for the inputs and several GiB for checkpoints, history and exported objects. The [benchmark](benchmarks.md) gives measured resource use.
 
 ```bash
 cellsnake example pbmc
@@ -91,7 +91,7 @@ cellsnake run -o pbmc --name cca --from baseline --integrate cca --batch sample 
 cellsnake run -o pbmc --analyses baseline,rpca,cca --dry-run
 ```
 
-These are the original CellSnake report previews. Donor colors are consistent across the plots. Each map has its own coordinate system, so compare donor composition within regions rather than their absolute positions.
+These are the original cellsnake report previews. Donor colors are consistent across the plots. Each map has its own coordinate system, so compare donor composition within regions rather than their absolute positions.
 
 ```{figure} figures/rpca-before_integration.png
 :alt: Uncorrected UMAP. The upper right region has separate donor-enriched areas for D1, D2, D3 and D4.
@@ -153,4 +153,4 @@ The benchmark flagged 965 input barcodes. Ten already failed ordinary QC, leavin
 
 ## Data and figures
 
-The original filtered Chromium GEM-X 3′ v4 matrices are from 10x Genomics under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [donor 1](https://www.10xgenomics.com/datasets/5k_Human_Donor1_PBMC_3p_gem-x), [donor 2](https://www.10xgenomics.com/datasets/5k_Human_Donor2_PBMC_3p_gem-x), [donor 3](https://www.10xgenomics.com/datasets/5k_Human_Donor3_PBMC_3p_gem-x) and [donor 4](https://www.10xgenomics.com/datasets/5k_Human_Donor4_PBMC_3p_gem-x). CellSnake generated the figures after QC, normalization, dimensional reduction and clustering. The before and after maps come from `rpca/figures/` and `cca/figures/`. The marker plot comes from `baseline/figures/`.
+The original filtered Chromium GEM-X 3′ v4 matrices are from 10x Genomics under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [donor 1](https://www.10xgenomics.com/datasets/5k_Human_Donor1_PBMC_3p_gem-x), [donor 2](https://www.10xgenomics.com/datasets/5k_Human_Donor2_PBMC_3p_gem-x), [donor 3](https://www.10xgenomics.com/datasets/5k_Human_Donor3_PBMC_3p_gem-x) and [donor 4](https://www.10xgenomics.com/datasets/5k_Human_Donor4_PBMC_3p_gem-x). cellsnake generated the figures after QC, normalization, dimensional reduction and clustering. The before and after maps come from `rpca/figures/` and `cca/figures/`. The marker plot comes from `baseline/figures/`.

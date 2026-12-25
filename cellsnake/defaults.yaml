@@ -37,6 +37,12 @@ clustering:
   algorithm: louvain
   resolution: 0.8
   resolutions: []
+  auto:
+    method: jaccard
+    fraction: 0.8
+    repetitions: 10
+    tolerance: 0.05
+    adaptive: true
 umap:
   n_neighbors: 30
   min_dist: 0.3

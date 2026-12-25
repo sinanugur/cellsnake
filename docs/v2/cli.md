@@ -22,7 +22,7 @@ cellsnake run [INPUT] [-o DIR] [-c FILE] [SELECTION] [OPTIONS]
 | `--analyses A,B` | Run a comma-separated list of existing names together. |
 | `--all-analyses` | Select all defined analyses. |
 
-Choose one of `--name`, `--analyses` and `--all-analyses`. Without a selection, CellSnake prefers the active name, then `default`, then the only analysis if there is just one. Specify a name if several remain possible.
+Choose one of `--name`, `--analyses` and `--all-analyses`. Without a selection, cellsnake prefers the active name, then `default`, then the only analysis if there is just one. Specify a name if several remain possible.
 
 ### Run controls
 
@@ -54,7 +54,8 @@ Use these options on `run`. The [configuration reference](configuration.md) list
 | `--integrate`, `--batch` | `none`, `rpca` or `cca`, and the name of a sample metadata column |
 | `--nfeatures`, `--npcs`, `--dims` | Positive integers. Dimensions cannot exceed requested PCs. |
 | `--seed` | Nonnegative integer |
-| `--resolution`, `--resolutions` | Positive primary value and optional comma-separated values. Use `--resolutions none` to clear extra partitions. |
+| `--resolution` | Positive primary value (default 0.8) or `auto` for [stability selection](integration.md#select-a-resolution-automatically). |
+| `--resolutions` | Comma-separated extra values, or the exact candidates with `auto`. Use `none` to clear the list. |
 | `--markers` | `fast`, `wilcox` or `none` |
 | `--format` | `pdf`, `png` or `svg` |
 | `--rds-compression` | `gzip` or `none`. Set this on `run` even when exporting later. |

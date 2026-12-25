@@ -22,12 +22,49 @@ partition_tables <- function(partitions, samples, primary) {
   list(summary=summary, composition=composition, overlap=overlap)
 }
 
-resolution_report <- function(partitions, meta, primary, coords, dest, format, report) {
+stability_report <- function(choice,dest,format,report) {
+  tab <- choice$summary
+  tsv(tab,file.path(dest,"tables/resolution_selection.tsv"))
+  tsv(choice$clusters,file.path(dest,"tables/cluster_stability.tsv"))
+  curve <- function() {
+    par(mar=c(4,4,3,1))
+    plot(tab$resolution,tab$stability,ylim=c(0,1),type="b",bty="n",pch=16,
+         xlab="Resolution",ylab="Median cluster Jaccard",main=paste("Partition stability · selected",choice$resolution))
+    abline(v=choice$resolution,col="#167e75",lty=2)
+    points(tab$resolution,tab$stability,pch=19,cex=1.4,
+           col=ifelse(tab$selected,"#167e75",ifelse(tab$eligible,"#394960","#b84a24")))
+  }
+  bars <- function() {
+    x <- choice$clusters[choice$clusters$resolution==choice$resolution,]
+    par(mar=c(5,4,3,1))
+    mids <- barplot(ifelse(is.na(x$jaccard),0,x$jaccard),names.arg=x$cluster,las=2,
+                    ylim=c(0,1),border=NA,col=ifelse(x$weak,"#b84a24","#167e75"),
+                    ylab="Median Jaccard",main=paste("Clusters at resolution",choice$resolution))
+    abline(h=0.6,lty=2)
+    missing <- is.na(x$jaccard)
+    if (any(missing)) points(mids[missing],rep(.03,sum(missing)),pch=4,col="#b84a24")
+  }
+  previews <- c(draw_preview(dest,"figures/resolution_stability",format,curve,report),
+                draw_preview(dest,"figures/cluster_stability",format,bars,report))
+  c("<h2>Automatic resolution selection</h2>",
+    "<p>Stability measures recovery of clusters on subsampled neighbor graphs. Check markers and sample composition before interpreting cell types. Crosses indicate insufficient support.</p>",
+    if (length(choice$warnings)) paste0("<aside>",esc(choice$warnings),"</aside>"),
+    "<div>",previews,"</div>",
+    html_table(transform(tab,stability=round(stability,3),isolated_fraction=round(isolated_fraction,3))),
+    '<a href="tables/resolution_selection.tsv">Candidate scores</a> · ',
+    '<a href="tables/cluster_stability.tsv">Cluster scores</a> · ',
+    '<a href="tables/resolution_summary.tsv">Cluster sizes</a> · ',
+    '<a href="tables/resolution_composition.tsv">Sample composition</a>',
+    if (nrow(tab)>1L) ' · <a href="tables/resolution_overlap.tsv">Adjacent partitions</a>')
+}
+
+resolution_report <- function(partitions, meta, primary, coords, dest, format, report, choice=NULL) {
   tab <- partition_tables(partitions,meta$sample,primary)
   tsv(tab$summary,file.path(dest,"tables/resolution_summary.tsv"))
   tsv(tab$composition,file.path(dest,"tables/resolution_composition.tsv"))
+  if (!is.null(tab$overlap)) tsv(tab$overlap,file.path(dest,"tables/resolution_overlap.tsv"))
+  if (!is.null(choice)) return(stability_report(choice,dest,format,report))
   if (is.null(tab$overlap)) return(NULL)
-  tsv(tab$overlap,file.path(dest,"tables/resolution_overlap.tsv"))
   previews <- character()
   for (r in names(partitions)) {
     draw <- function() scatter(coords,partitions[[r]],paste("Resolution",r))
@@ -96,7 +133,7 @@ comparison_row <- function(name, sample, cfg, object, export, report) {
              integration=cfg$integration$method, markers=cfg$markers$method,
              doublets=if (cfg$doublets$method=="none") "none" else cfg$doublets$action,
              batch=if (cfg$integration$method=="none") "" else cfg$integration$batch,
-             resolution=cfg$clustering$resolution, cells=length(ids),
+             resolution=object@misc$cellsnake$effective$resolution, cells=length(ids),
              clusters=nlevels(ids), smallest=min(table(ids)), largest=max(table(ids)),
              cell_set=hash(sort(colnames(object),method="radix")), export=export, report=report)
 }

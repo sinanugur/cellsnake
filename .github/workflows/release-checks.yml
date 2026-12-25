@@ -1,4 +1,4 @@
-name: CellSnake release checks
+name: cellsnake release checks
 
 on:
   push:
@@ -184,7 +184,7 @@ jobs:
           version=$(cat cellsnake/VERSION)
           flags=(--verify-tag --draft)
           if [[ "$version" == *rc* ]]; then flags+=(--prerelease); fi
-          gh release create "v$version" "${flags[@]}" --title "CellSnake $version" \
+          gh release create "v$version" "${flags[@]}" --title "cellsnake $version" \
             --notes-file release-notes.md "dist/cellsnake-$version.tar.gz" \
             "dist/cellsnake-$version.tar.gz.sha256" "dist/cellsnake-$version-manual.zip" \
             dist/*.whl dist/*.whl.sha256

@@ -1,6 +1,6 @@
-# CellSnake 2.0.0
+# cellsnake 2.0.0
 
-CellSnake uses Python for the command line, Snakemake for scheduling and R for all analysis. The package includes the workflow, configuration defaults and execution profiles. Python passes command options to R. It never loads count matrices or converts Seurat objects to AnnData.
+cellsnake uses Python for the command line, Snakemake for scheduling and R for all analysis. The package includes the workflow, configuration defaults and execution profiles. Python passes command options to R. It never loads count matrices or converts Seurat objects to AnnData.
 
 ## Bioconda
 
@@ -49,7 +49,7 @@ cellsnake doctor
 
 ## Optional R packages
 
-Use a separate, active micromamba environment with CellSnake installed as described above. Solving optional dependencies may change the pinned versions. Check the environment again before analysis.
+Use a separate, active micromamba environment with cellsnake installed as described above. Solving optional dependencies may change the pinned versions. Check the environment again before analysis.
 
 ```bash
 micromamba install -c conda-forge -c bioconda bioconductor-scdblfinder
@@ -79,7 +79,7 @@ cp -R cellsnake/profiles/slurm site-profile
 cellsnake run examples/metadata.csv -o slurm-smoke --profile site-profile --jobs 2 --until qc --dry-run
 ```
 
-Set the site account, partition and resource limits in `site-profile/config.yaml`. The supplied Slurm profile starts with two concurrent jobs, one CPU, 8192 MiB and 60 minutes per job. These are editable starting values. Make the installation, inputs, project and environment visible at identical paths on every worker. The controller performs publication locally, so run it on a host suitable for loading Seurat objects. Use `--profile slurm` for the packaged defaults when your site supplies accounting settings. A CellSnake dry run previews cache misses without submitting. Removing `--dry-run` enables real execution. Execution controls do not alter analytical cache keys. Only use trusted [Snakemake profiles](https://snakemake.readthedocs.io/en/stable/executing/cli.html).
+Set the site account, partition and resource limits in `site-profile/config.yaml`. The supplied Slurm profile starts with two concurrent jobs, one CPU, 8192 MiB and 60 minutes per job. These are editable starting values. Make the installation, inputs, project and environment visible at identical paths on every worker. The controller performs publication locally, so run it on a host suitable for loading Seurat objects. Use `--profile slurm` for the packaged defaults when your site supplies accounting settings. A cellsnake dry run previews cache misses without submitting. Removing `--dry-run` enables real execution. Execution controls do not alter analytical cache keys. Only use trusted [Snakemake profiles](https://snakemake.readthedocs.io/en/stable/executing/cli.html).
 
 ## Docker
 

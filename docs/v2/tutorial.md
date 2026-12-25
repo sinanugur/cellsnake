@@ -2,7 +2,7 @@
 
 ## Run your own samples
 
-[Install CellSnake](release.md) and put your filtered Cell Ranger outputs in `data/`, one folder per capture. You can also use a [sample sheet or count matrix](inputs.md).
+[Install cellsnake](release.md) and put your filtered Cell Ranger outputs in `data/`, one folder per capture. You can also use a [sample sheet or count matrix](inputs.md).
 
 ```bash
 cellsnake run data/ -o study

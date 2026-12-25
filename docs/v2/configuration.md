@@ -61,8 +61,13 @@ See [quality control](workflow.md) for boundary behavior. Fixed QC needs a numer
 | `integration.batch` | `sample` | Sample metadata field for group assignment |
 | `neighbors.k`, `neighbors.method` | `20`, `annoy` | Neighbor count and supported search method |
 | `clustering.algorithm` | `louvain` | Supported community detection algorithm |
-| `clustering.resolution` | `0.8` | Positive value for the primary partition |
-| `clustering.resolutions` | `[]` | Additional positive values, deduplicated and sorted |
+| `clustering.resolution` | `0.8` | Positive primary resolution or `auto` for [automatic selection](integration.md#select-a-resolution-automatically) |
+| `clustering.resolutions` | `[]` | Additional positive values. In automatic mode a nonempty list sets the exact candidates |
+| `clustering.auto.method` | `jaccard` | Best cluster overlap on subsampled graphs |
+| `clustering.auto.fraction` | `0.8` | Fraction sampled per capture, strictly between 0 and 1 |
+| `clustering.auto.repetitions` | `10` | Repeated subsamples per resolution, from 2 to 1000 |
+| `clustering.auto.tolerance` | `0.05` | Allowed absolute difference from the best eligible stability score, from 0 to 1 |
+| `clustering.auto.adaptive` | `true` | Refine the built-in grid around its preliminary winner |
 | `umap.n_neighbors` | `30` | Neighborhood size for the UMAP embedding |
 | `umap.min_dist` | `0.3` | Minimum distance from 0 to 1 |
 | `umap.metric` | `cosine` | Supported UMAP distance metric |

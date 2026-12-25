@@ -1,14 +1,14 @@
-CellSnake 2.0
+cellsnake 2.0
 =============
 
-Analyze cell-called RNA counts with Seurat v5 and Snakemake. CellSnake checks
+Analyze cell-called RNA counts with Seurat v5 and Snakemake. cellsnake checks
 each capture separately, then clusters the retained cells together. Each
 analysis gives you an offline report, marker tables and a complete Seurat
 object by default.
 
 .. container:: routes
 
-   * :doc:`Install CellSnake <v2/release>`
+   * :doc:`Install cellsnake <v2/release>`
      Set up Linux, Docker or Slurm.
    * :doc:`Run your first analysis <v2/tutorial>`
      Use your own samples or a small offline example.
@@ -19,7 +19,7 @@ Start with your data
 --------------------
 
 Put one filtered Cell Ranger output per capture in ``data/``, or replace
-``data/`` with a :doc:`sample sheet <v2/inputs>`. CellSnake creates the
+``data/`` with a :doc:`sample sheet <v2/inputs>`. cellsnake creates the
 project and saves your settings on the first run.
 
 .. code-block:: bash

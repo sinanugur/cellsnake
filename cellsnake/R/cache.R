@@ -73,8 +73,9 @@ integration_groups <- function(cfg, metadata) {
   setNames(match(labels,unique(labels)),metadata$sample)
 }
 
-make_plan <- function(samples, configs, previous, joint, runtime) {
+make_plan <- function(samples, configs, previous, joint, runtime, root=".", verify=FALSE) {
   jobs <- list()
+  pending_selection <- FALSE
   paths <- unique(unlist(lapply(samples$rows,"[[","files"),use.names=FALSE))
   sources <- setNames(lapply(paths,function(p) identify(p,previous[[p]])),paths)
   scripts <- file.path(home,"workflow","scripts")
@@ -85,8 +86,24 @@ make_plan <- function(samples, configs, previous, joint, runtime) {
     needed <- c("R", packages)
     if (any(runtime[needed]=="missing")) fail("Missing R package: ",paste(needed[runtime[needed]=="missing"],collapse=", "))
     upstream <- if (stage=="import") lapply(sources[inputs],"[[","sha") else inputs
-    key <- hash(list(stage, code[c("worker.R",paste0(script,".R"))], runtime[needed], upstream, settings))
+    key_for <- function(params)
+      hash(list(stage, code[c("worker.R",paste0(script,".R"))], runtime[needed], upstream, params))
+    key <- key_for(settings)
     dest <- file.path(".cellsnake","cache",stage,key)
+    if (!is.null(jobs[[key]])) return(dest)
+    # A verified shorter run is an optional acceleration, never part of the
+    # identity of a longer run. Each iteration has its own deterministic seed.
+    if (stage=="stability" && !current(file.path(root,dest),verify)) {
+      shorter <- settings
+      for (n in rev(seq_len(settings$repetitions-1L))) {
+        shorter$repetitions <- n
+        path <- file.path(dirname(dest),key_for(shorter))
+        if (current(file.path(root,path),verify)) {
+          settings$reuse <- path
+          break
+        }
+      }
+    }
     jobs[[key]] <<- list(stage=stage,script=script,inputs=inputs,settings=settings,dest=dest)
     dest
   }
@@ -147,12 +164,20 @@ make_plan <- function(samples, configs, previous, joint, runtime) {
       b$neighbors <- add("neighbors",space,c(pcs,cfg$neighbors),c(engine,"RcppAnnoy"))
       b$embedding <- add("embedding",space,c(pcs,cfg$umap),c(engine,"uwot"))
       primary <- cfg$clustering$resolution
-      resolutions <- sort(unique(c(primary,unlist(cfg$clustering$resolutions))))
-      keys <- as.character(resolutions)
-      if (anyDuplicated(keys)) fail("Resolution values too close to distinguish")
-      b$partitions <- setNames(vapply(resolutions,function(r)
-        add("cluster",b$neighbors,c(seed,list(resolution=r)),engine),""),keys)
-      b$cluster <- b$partitions[[as.character(primary)]]
+      if (identical(primary,"auto")) {
+        b <- auto_partitions(b,cfg$clustering,seed,engine,add,root,verify)
+        if (is.null(b$cluster)) {
+          pending_selection <<- TRUE
+          return(b)
+        }
+      } else {
+        resolutions <- sort(unique(c(primary,unlist(cfg$clustering$resolutions))))
+        keys <- as.character(resolutions)
+        if (anyDuplicated(keys)) fail("Resolution values too close to distinguish")
+        b$partitions <- setNames(vapply(resolutions,function(r)
+          add("cluster",b$neighbors,c(seed,list(resolution=r)),engine),""),keys)
+        b$cluster <- b$partitions[[as.character(primary)]]
+      }
       marker_settings <- cfg$markers[setdiff(names(cfg$markers),"top_n")]
       if (cfg$markers$method=="fast")
         b$markers <- add("markers",c(b$preprocess,b$cluster),marker_settings,c("SeuratObject","Matrix"))
@@ -168,7 +193,7 @@ make_plan <- function(samples, configs, previous, joint, runtime) {
     out$units <- setNames(lapply(seq_along(parts),unit),samples$metadata$sample)
     out
   })
-  list(jobs=jobs,branches=branches,sources=sources)
+  list(jobs=jobs,branches=branches,sources=sources,pending_selection=pending_selection)
 }
 
 # The Linux lock contains packages built with different R patch versions.
@@ -186,9 +211,10 @@ run_scheduler <- function(args, run, verbose) {
               doublets="Detecting doublets",doublet_qc="Applying doublet settings",
               preprocess="Normalizing counts and computing PCA",integration="Integrating samples",
               neighbors="Building the neighbor graph",embedding="Computing UMAP",
-              cluster="Clustering cells",markers="Ranking markers",wilcox="Testing markers")
+              cluster="Clustering cells",stability="Checking cluster stability",
+              markers="Ranking markers",wilcox="Testing markers")
   path <- file.path(run,"snakemake.log")
-  log <- file(path,"wt")
+  log <- file(path,"at")
   on.exit(close(log))
   # Every user-supplied argument is quoted once, including paths with spaces.
   stream <- pipe(paste("snakemake",paste(shQuote(args),collapse=" "),"2>&1"),"r")
@@ -208,7 +234,7 @@ run_scheduler <- function(args, run, verbose) {
       if (!patch_warning(line)) message(line)
     }
     warning_body <- grepl("^Warning messages?:$",line)
-    if (!grepl("^Job [0-9]+: CellSnake · ",line)) next
+    if (!grepl("^Job [0-9]+: cellsnake · ",line)) next
     stage <- strsplit(line," · ",fixed=TRUE)[[1]][2]
     if (stage %in% names(labels) && !stage %in% seen) {
       message("  ",labels[[stage]])
@@ -224,7 +250,14 @@ run_scheduler <- function(args, run, verbose) {
 schedule <- function(plan, run, opt) {
   jobs <- plan$jobs
   targets <- vapply(jobs,"[[","","dest")
-  valid <- vapply(targets,current,logical(1),verify=isTRUE(opt$verify))
+  history <- file.path(run,"schedule.rds")
+  earlier <- if (!is.null(run) && file.exists(history)) readRDS(history)
+  # Avoid hashing the same large inputs and graphs again during refinement.
+  fresh <- !names(jobs) %in% names(earlier)
+  valid <- vapply(names(jobs),function(id)
+    current(targets[[id]],isTRUE(opt$verify) && !id %in% names(earlier)),logical(1))
+  if (!is.null(run)) saveRDS(c(earlier,valid[fresh]),history)
+  if (!is.null(earlier) && all(valid)) return(invisible(NULL))
   verbose <- isTRUE(opt$verbose)
   if (verbose || isTRUE(opt[["dry-run"]])) {
     stages <- vapply(jobs,"[[","","stage")
@@ -237,7 +270,6 @@ schedule <- function(plan, run, opt) {
   } else if (any(valid)) {
     message("Reusing ",sum(valid)," of ",length(valid)," computations")
   }
-  if (!is.null(run)) saveRDS(valid,file.path(run,"schedule.rds"))
   if (isTRUE(opt[["dry-run"]]) || all(valid)) return(invisible(NULL))
   for (id in names(jobs)[!valid]) {
     dest <- jobs[[id]]$dest
