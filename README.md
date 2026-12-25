@@ -28,7 +28,18 @@ python -m pip install cellsnake==2.0.0
 
 These commands require version 2.0.0 on the selected channel. For a pre-release build, use the [wheel instructions](docs/v2/release.md#install-a-release-wheel).
 
-**[Docker](docs/v2/release.md#docker)** builds a Linux image for AMD64 or ARM64 from this repository. On Windows, use Docker Desktop in Linux container mode.
+### Try the demo with Docker
+
+The [Docker image](https://hub.docker.com/r/sinanugur/cellsnake) includes cellsnake and its dependencies for Linux AMD64 and ARM64. On Windows, use Docker Desktop in Linux container mode. Run these commands in the same terminal.
+
+```bash
+mkdir cellsnake-test
+cd cellsnake-test
+docker run --rm -v "${PWD}:/work" -w /work sinanugur/cellsnake:latest cellsnake example
+docker run --rm -v "${PWD}:/work" -w /work sinanugur/cellsnake:latest cellsnake run demo-input -o study
+```
+
+Both containers share the local `cellsnake-test` folder through `/work`, so `demo-input/` and `study/` survive `--rm`. Open `study/results/index.html` in your browser. See the [Docker guide](docs/v2/release.md#docker) for permissions, interactive use and local builds.
 
 ## Quick start
 

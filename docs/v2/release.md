@@ -83,9 +83,43 @@ Set the site account, partition and resource limits in `site-profile/config.yaml
 
 ## Docker
 
-From the repository root, build for the Docker engine's architecture. The Dockerfile selects `locks/linux-64.txt` for Linux AMD64 (Intel or AMD) and `locks/linux-aarch64.txt` for Linux ARM64 (including Apple silicon with Docker Desktop). Each build runs `cellsnake doctor`.
+Docker selects the matching Linux AMD64 or ARM64 image from [Docker Hub](https://hub.docker.com/r/sinanugur/cellsnake/tags). On Windows, use [Docker Desktop with WSL 2](https://docs.docker.com/desktop/features/wsl/) in Linux container mode. The demo commands work in Bash, Zsh and PowerShell.
 
-On Windows, use [Docker Desktop with WSL 2](https://docs.docker.com/desktop/features/wsl/) in Linux container mode. The same commands work in PowerShell and in a WSL shell.
+### Keep the demo data and results
+
+Each `docker run` starts a new container. By default, `cellsnake example` creates `/tmp/demo-input` inside that container, and `--rm` removes it when the command finishes. Use the same writable [bind mount](https://docs.docker.com/engine/storage/bind-mounts/) for both commands so the analysis can read the generated data.
+
+```bash
+mkdir cellsnake-test
+cd cellsnake-test
+docker run --rm -v "${PWD}:/work" -w /work sinanugur/cellsnake:latest cellsnake example
+docker run --rm -v "${PWD}:/work" -w /work sinanugur/cellsnake:latest cellsnake run demo-input -o study
+```
+
+The option `-v "${PWD}:/work"` shares your current folder with the container. The option `-w /work` makes that folder the working directory. After the first run, look for `demo-input/A/` and `demo-input/B/` on your computer. After the second run, open `study/results/index.html` in a browser or load `study/results/default/seurat.rds` in R.
+
+If `demo-input/` already exists, skip generation and reuse it. On Linux, if the container cannot write to the folder, add `--user "$(id -u):$(id -g)" -e HOME=/tmp` after `docker run` in both commands.
+
+### Run interactively
+
+From the same `cellsnake-test` folder, start a shell with the same mount.
+
+```bash
+docker run --rm -it -v "${PWD}:/work" -w /work sinanugur/cellsnake:latest bash
+```
+
+Inside the container, check the environment, generate the demo only if needed, and run the analysis. The files in `/work` stay on your computer after you exit.
+
+```bash
+cellsnake doctor
+if [ ! -d demo-input ]; then cellsnake example; fi
+cellsnake run demo-input -o study
+exit
+```
+
+### Build from source
+
+From the repository root, build for the Docker engine's architecture. The Dockerfile selects `locks/linux-64.txt` for Linux AMD64 (Intel or AMD) and `locks/linux-aarch64.txt` for Linux ARM64 (including Apple silicon with Docker Desktop). Each build runs `cellsnake doctor`.
 
 ```bash
 docker build -t cellsnake:2.0.0 .
