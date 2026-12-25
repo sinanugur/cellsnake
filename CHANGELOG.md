@@ -7,6 +7,7 @@ cellsnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seur
 - Choose a clustering resolution with `--resolution auto`. cellsnake scores subsamples of the cached graph in R and reports stability for each candidate and cluster. The default stays at 0.8.
 - Follow progress and see result paths in the terminal. Use `--verbose` for scheduler details and `--dry-run` to preview cache reuse.
 - Use `cellsnake example` for a small offline dataset or `cellsnake example pbmc` for the four-donor tutorial. Find sample sheets and settings under `examples/`.
+- Plan for a one-time refresh from preprocessing onward when upgrading a release candidate project to the lowercase Seurat project name. Preview the work with `--dry-run`.
 
 # cellsnake 2.0.0rc2
 

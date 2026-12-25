@@ -91,3 +91,16 @@ clustering:
 ```
 
 On a cold cache, `--dry-run` shows the first round. Further candidates and marker work depend on those scores. See [reruns](reruns.md) for cache reuse.
+
+### Validation examples
+
+On the 120-cell offline demo with QC disabled, 100 variable features, 20 PCs and 10 dimensions, the adaptive search scored nine resolutions with ten draws each. Several candidates tied with four clusters and a median Jaccard of 1. The tie rule selected 0.4. A verified rerun scheduled no numerical jobs.
+
+A shorter check used the cached, uncorrected [four-donor PBMC graph](pbmc.md) with 20,152 retained cells, seed 42 and two 80% draws per candidate.
+
+| Resolution | Clusters | Median Jaccard | Weak clusters |
+|---|---:|---:|---:|
+| 0.4 | 19 | 0.988 | 1 |
+| 0.8 | 27 | 0.956 | 4 |
+
+Both scores were within 0.05 of the best. The selector chose 0.8 for its higher cluster count. This limited check exercised scoring on a real graph. The full adaptive search with ten draws could select a different resolution. Inspect the weak clusters before interpreting the extra groups.

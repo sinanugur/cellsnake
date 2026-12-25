@@ -1,0 +1,69 @@
+name: Publish cellsnake to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful release checks run ID for this stable tag
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Verify the tag, release checks and exact distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GH_REPO" == sinanugur/cellsnake ]]
+          [[ "$GITHUB_REF" =~ ^refs/tags/v2\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          api="repos/$GH_REPO/actions/runs/$RUN_ID"
+          gh api "$api" | jq -e '
+            .event == "push" and .conclusion == "success" and
+            .path == ".github/workflows/release-checks.yml" and
+            .head_sha == env.GITHUB_SHA and .head_branch == env.GITHUB_REF_NAME'
+          gh api "$api/jobs" | jq -e 'any(.jobs[]; .name == "draft" and .conclusion == "success")'
+          gh run download "$RUN_ID" --name cellsnake-package --dir checked
+          version=${GITHUB_REF_NAME#v}
+          mkdir dist
+          cd checked
+          for file in "cellsnake-$version.tar.gz" "cellsnake-$version-py3-none-any.whl"; do
+            sha256sum "$file" | cmp - "$file.sha256"
+            cp "$file" ../dist/
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/cellsnake/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: verified-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

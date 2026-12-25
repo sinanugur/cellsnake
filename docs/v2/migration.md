@@ -28,4 +28,6 @@ Do not copy old configuration keys into the version 2 YAML. Start with `cellsnak
 
 ## Updating a release candidate project
 
-Back up the project and use a fresh 2.0.0 software prefix. Run `cellsnake run -o study --name baseline --dry-run` with your saved analysis name, then repeat without `--dry-run`. cellsnake refreshes reports and any affected checkpoints. Compatible numerical results are reused. After the refresh, [deferred export](reruns.md) uses the saved compression setting.
+Back up the project and install 2.0.0 in a fresh environment. Preview the work with `cellsnake run -o study --name baseline --dry-run`, substituting your saved analysis name. Repeat without `--dry-run` to refresh it.
+
+The Seurat project name changed to lowercase `cellsnake`. Since the cache tracks the contents of the workflow scripts, expect one recomputation from preprocessing onward for projects created before this change. Compatible imports and per-sample QC remain reusable. Allow time and disk space for the new checkpoints. Subsequent runs can reuse them, and [deferred export](reruns.md) uses the saved compression setting.

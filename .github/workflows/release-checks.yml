@@ -73,6 +73,36 @@ jobs:
             dist/*.whl
             dist/*.sha256
           if-no-files-found: error
+  bioconda:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cellsnake-package
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: bioconda-recipe
+          path: recipe
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: builder
+          create-args: >-
+            -c conda-forge
+            python=3.12
+            conda-build
+            conda-libmamba-solver
+      - name: Build and test the Conda package from the verified source archive
+        shell: bash -el {0}
+        run: |
+          (cd dist && sha256sum -c *.sha256)
+          # The release is not on PyPI yet. Keep the recipe's original SHA-256.
+          archive=$(realpath dist/cellsnake-*.tar.gz)
+          sed -i "s|^  url: https://pypi.org/.*|  url: file://$archive|" recipe/meta.yaml
+          grep -Fx "  url: file://$archive" recipe/meta.yaml
+          conda build --no-anaconda-upload --override-channels -c conda-forge -c bioconda recipe
   linux:
     needs: package
     runs-on: ubuntu-24.04
@@ -148,7 +178,7 @@ jobs:
   draft:
     # A version tag can prepare a draft. Publishing it is a separate decision.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v2.')
-    needs: [documentation, package, linux, doublets, container]
+    needs: [documentation, package, bioconda, linux, doublets, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

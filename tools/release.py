@@ -44,6 +44,7 @@ def recipe(version, source):
         "build": {
             "number": 0,
             "noarch": "python",
+            "run_exports": ['{{ pin_subpackage("cellsnake", max_pin="x") }}'],
             "entry_points": ["cellsnake = cellsnake.command_line:main"],
             "script": "{{ PYTHON }} -m pip install . --no-deps --no-build-isolation -v",
         },
@@ -55,13 +56,15 @@ def recipe(version, source):
             "imports": ["cellsnake"],
             "commands": [
                 f"cellsnake --version | grep -Fx '{version}'",
-                "cellsnake doctor", "cellsnake example", "cellsnake run demo-input --until qc -o study",
+                "cellsnake doctor", "cellsnake example", "cellsnake run demo-input -o study",
+                "test -s study/results/default/seurat.rds",
             ],
         },
         "about": {
             "home": repo, "license": "MIT", "license_file": "LICENSE",
             "summary": "Single-cell RNA analysis with Seurat v5 and Snakemake",
         },
+        "extra": {"recipe-maintainers": ["sinanugur"]},
     }
 
 
