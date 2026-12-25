@@ -33,17 +33,45 @@ class ReleaseTests(unittest.TestCase):
     @unittest.skipUnless(DOCKER_WORKFLOW.exists(), "Publishing workflow is only in the Git checkout")
     def test_docker_release(self):
         workflow = yaml.load(DOCKER_WORKFLOW.read_text(), Loader=yaml.BaseLoader)
-        self.assertEqual(workflow["on"], {"release": {"types": ["published"]}})
+        self.assertEqual(workflow["on"]["release"], {"types": ["published"]})
+        self.assertEqual(workflow["on"]["workflow_dispatch"]["inputs"]["tag"]["required"], "true")
         jobs = workflow["jobs"]
         matrix = jobs["build"]["strategy"]["matrix"]["include"]
         self.assertEqual({item["arch"]: item["runner"] for item in matrix},
                          {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"})
-        self.assertEqual(jobs["publish"]["needs"], "build")
-        check = next(step["run"] for step in jobs["build"]["steps"] if "run" in step)
-        version = Path("cellsnake/VERSION").read_text().strip()
-        for tag in ("v" + version, "v0.0.0"):
-            result = subprocess.run(["bash", "-e", "-c", check], env={**os.environ, "GITHUB_REF_NAME": tag})
-            self.assertEqual(result.returncode == 0, tag == "v" + version)
+        self.assertEqual(jobs["build"]["needs"], "resolve")
+        self.assertEqual(jobs["publish"]["needs"], ["resolve", "build"])
+        self.assertEqual(jobs["build"]["steps"][0]["with"]["ref"], "${{ needs.resolve.outputs.sha }}")
+        check = jobs["resolve"]["steps"][-1]["run"]
+        fixture = """
+        gh() { echo "$RELEASE"; }
+        git() {
+          case "$1" in
+            rev-parse) [[ "$3" == "refs/tags/$TAG^{commit}" ]] && echo abc ;;
+            show) [[ "$2" == abc:cellsnake/VERSION ]] && echo "$VERSION" ;;
+            *) return 1 ;;
+          esac
+        }
+        """
+        release = dict(tag_name="v2.0.0", draft=False, id=42, prerelease=False)
+        manual = dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/main",
+                      GITHUB_REPOSITORY="example/cellsnake", TAG="v2.0.0", VERSION="2.0.0",
+                      RELEASE=json.dumps(release), GITHUB_SHA="main-commit")
+        for case, overrides in {
+            "manual": {}, "automatic": {"GITHUB_EVENT_NAME": "release", "GITHUB_SHA": "abc"},
+            "moved tag": {"GITHUB_EVENT_NAME": "release"}, "wrong branch": {"GITHUB_REF": "refs/heads/dev"},
+            "draft": {"RELEASE": json.dumps(dict(release, draft=True))},
+            "wrong release": {"TAG": "v2.0.1"}, "wrong version": {"VERSION": "2.0.1"},
+            "invalid tag": {"TAG": "../main"},
+        }.items():
+            with self.subTest(case=case), TemporaryDirectory() as folder:
+                output = Path(folder, "output")
+                result = subprocess.run(["bash", "-c", fixture + check], capture_output=True, text=True,
+                                        env={**manual, **overrides, "GITHUB_OUTPUT": str(output)})
+                self.assertEqual(result.returncode == 0, case in ("manual", "automatic"), result.stderr)
+                if result.returncode == 0:
+                    self.assertEqual(output.read_text().splitlines(),
+                                     ["tag=v2.0.0", "sha=abc", "id=42", "prerelease=false"])
 
         publish = jobs["publish"]["steps"][-1]["run"]
         stub = """
@@ -59,11 +87,11 @@ class ReleaseTests(unittest.TestCase):
         manifest = {"manifests": [{"platform": {"os": "linux", "architecture": arch}}
                                   for arch in ("arm64", "amd64")]}
         env = dict(os.environ, IMAGE="example/cellsnake", GITHUB_REPOSITORY="example/cellsnake",
-                   GITHUB_REF_NAME="v2.0.1", MANIFEST=json.dumps(manifest), RELEASE_ID="42",
+                   TAG="v2.0.1", MANIFEST=json.dumps(manifest), RELEASE_ID="42",
                    PRERELEASE="false", AMD64="sha256:aaa", ARM64="sha256:bbb")
         for case, overrides in {
             "current": {}, "older": {"RELEASE_ID": "41"},
-            "prerelease": {"PRERELEASE": "true", "GITHUB_REF_NAME": "v2.0.2rc1"},
+            "prerelease": {"PRERELEASE": "true", "TAG": "v2.0.2rc1"},
             "missing digest": {"ARM64": ""}, "incomplete image": {"MANIFEST": '{"manifests":[]}'},
         }.items():
             with self.subTest(case=case):
@@ -74,7 +102,7 @@ class ReleaseTests(unittest.TestCase):
                 if case == "missing digest":
                     self.assertNotIn("create", result.stdout)
                 elif result.returncode == 0:
-                    self.assertIn("example/cellsnake:" + settings["GITHUB_REF_NAME"][1:], result.stdout)
+                    self.assertIn("example/cellsnake:" + settings["TAG"][1:], result.stdout)
                     self.assertEqual("example/cellsnake:latest" in result.stdout, case == "current")
                     for arch in ("AMD64", "ARM64"):
                         self.assertIn("example/cellsnake@" + settings[arch], result.stdout)

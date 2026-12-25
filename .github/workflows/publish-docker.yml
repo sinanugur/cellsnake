@@ -3,6 +3,16 @@ name: Publish cellsnake to Docker Hub
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (for example, v2.0.0)
+        type: string
+        required: true
+
+concurrency:
+  group: docker-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -11,8 +21,47 @@ env:
   IMAGE: docker.io/sinanugur/cellsnake
 
 jobs:
-  build:
+  resolve:
     if: github.repository == 'sinanugur/cellsnake'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
+      id: ${{ steps.release.outputs.id }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the published release to one commit
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "Run this workflow from main"; exit 1; }
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9._-]*$ ]]
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          jq -e '.draft == false and .tag_name == env.TAG' <<< "$release"
+          sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            [[ "$sha" == "$GITHUB_SHA" ]]
+          fi
+          version=$(git show "$sha:cellsnake/VERSION")
+          [[ "$TAG" == "v$version" ]]
+          {
+            echo "tag=$TAG"
+            echo "sha=$sha"
+            jq -r '"id=\(.id)", "prerelease=\(.prerelease)"' <<< "$release"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: resolve
     strategy:
       matrix:
         include:
@@ -29,13 +78,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check the release version
+      - name: Add the tested ARM64 packaging to the original v2.0.0 source
+        if: needs.resolve.outputs.tag == 'v2.0.0'
         run: |
-          version=$(cat cellsnake/VERSION)
-          [[ "$GITHUB_REF_NAME" == "v$version" ]]
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z0-9._-]*$ ]]
+          git restore --source=68d43dfd0584ac16eb9758cf09578f3521f5cf42 -- \
+            Dockerfile .dockerignore locks/linux-aarch64.txt
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -56,7 +106,7 @@ jobs:
         run: echo "$ARCH=$DIGEST" >> "$GITHUB_OUTPUT"
 
   publish:
-    needs: build
+    needs: [resolve, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: dockerhub
@@ -70,11 +120,12 @@ jobs:
           AMD64: ${{ needs.build.outputs.amd64 }}
           ARM64: ${{ needs.build.outputs.arm64 }}
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: ${{ github.event.release.id }}
-          PRERELEASE: ${{ github.event.release.prerelease }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_ID: ${{ needs.resolve.outputs.id }}
+          PRERELEASE: ${{ needs.resolve.outputs.prerelease }}
         run: |
           set -euo pipefail
-          version=${GITHUB_REF_NAME#v}
+          version=${TAG#v}
           tags=(-t "$IMAGE:$version")
           # Re-running an older release must not roll back latest.
           if [[ "$PRERELEASE" == false ]]; then

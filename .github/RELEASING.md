@@ -17,9 +17,11 @@ Only the PyPI publishing job requests an OpenID Connect token. Leave PyPI passwo
 ### Docker Hub
 
 1. Create a [Docker Hub personal access token](https://app.docker.com/settings/personal-access-tokens) for `sinanugur` with Read and Write access.
-2. Create a [GitHub environment](https://github.com/sinanugur/cellsnake/settings/environments) named `dockerhub`. Restrict deployments to release tags matching `v*` and add the token as an environment secret named `DOCKERHUB_TOKEN`. Leave required reviewers off for automatic publishing.
+2. Create a [GitHub environment](https://github.com/sinanugur/cellsnake/settings/environments) named `dockerhub`. Allow deployments from tags matching `v*` for release events and from the branch `main` for manual runs. Add the token as an environment secret named `DOCKERHUB_TOKEN`. Leave required reviewers off for automatic publishing.
 
 Publishing a GitHub release starts [Publish cellsnake to Docker Hub](https://github.com/sinanugur/cellsnake/actions/workflows/publish-docker.yml). A tag push or a draft alone does not start it. The release tag must be `v` followed by the version in `cellsnake/VERSION` at that commit.
+
+To publish an existing release, open that workflow, choose **Run workflow**, keep the branch set to `main`, and enter the published tag (for example, `v2.0.0`). Both runners use the same tagged commit. For `v2.0.0` only, the build takes `Dockerfile`, `.dockerignore` and `locks/linux-aarch64.txt` from [the tested packaging update](https://github.com/sinanugur/cellsnake/commit/68d43dfd0584ac16eb9758cf09578f3521f5cf42). The release tag and application code stay unchanged.
 
 The workflow builds on native Linux AMD64 and ARM64 runners. Both builds must succeed before it publishes a shared tag such as `sinanugur/cellsnake:2.0.1`. Prereleases get only their version tag. The current stable GitHub release also gets `latest`. After publication, check the workflow summary and inspect the image with `docker buildx imagetools inspect sinanugur/cellsnake:2.0.1`, substituting the release version.
 
