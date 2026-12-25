@@ -1,6 +1,8 @@
-# cellsnake 2.0.0
+# cellsnake 2.1.0.dev0
 
 cellsnake uses Python for the command line, Snakemake for scheduling and R for all analysis. The package includes the workflow, configuration defaults and execution profiles. Python passes command options to R. It never loads count matrices or converts Seurat objects to AnnData.
+
+This page covers the development branch. The public installation commands below target 2.0.0. See [cluster annotation](annotation.md) for the new 2.1 workflow and reference setup.
 
 ## Bioconda
 

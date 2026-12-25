@@ -1,4 +1,4 @@
-cellsnake 2.0
+cellsnake 2.1
 =============
 
 Analyze cell-called RNA counts with Seurat v5 and Snakemake. cellsnake checks
@@ -64,6 +64,7 @@ A real four-donor analysis
 
    v2/workflow
    v2/integration
+   v2/annotation
    v2/reruns
    v2/results
 

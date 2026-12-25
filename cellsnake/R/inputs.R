@@ -55,7 +55,9 @@ read_samples <- function(sheet, source, verbose=FALSE) {
   } else tab <- data.frame(sample = character(), path = character())
   reserved <- c("cell_id","barcode","nCount_RNA","nFeature_RNA","percent.mt","percent.ribo",
                 "percent.hb","complexity","qc_pass","qc_reason","seurat_clusters","orig.ident",
-                "high_count_outlier","high_feature_outlier","doublet_class","doublet_score")
+                "high_count_outlier","high_feature_outlier","doublet_class","doublet_score",
+                "cell_type","cell_type_singler","cell_type_status","cell_type_manual",
+                "cell_type_auto","cell_type_marker","marker_status","mixed_cluster")
   qc_columns <- grep("^qc_",names(tab),value=TRUE)
   if (!all(c("sample","path") %in% names(tab)) || anyDuplicated(names(tab)) ||
       any(names(tab) %in% reserved) || !all(qc_columns %in% paste0("qc_",limits)) ||

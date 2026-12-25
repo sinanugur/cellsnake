@@ -10,7 +10,17 @@ html <- function(path, title, body) {
                '<style>body{font:16px/1.55 system-ui;max-width:62rem;margin:4% auto;padding:0 1em;color:#153349}
                h1,h2{letter-spacing:-.025em}a{color:#00685d}th,td{padding:.55em;border-bottom:1px solid #cee;text-align:left}
                th{background:#e6f4ef}table{display:block;overflow:auto}aside{background:#fff5dc;padding:1em}
-               img{width:48%;min-width:min(100%,340px)}section{border-top:2px solid #167e75;margin-top:2rem}</style>',
+               .suggestions details{background:#f2f8f7;padding:.7rem 1rem;margin:.35rem 0;border-radius:.35rem}
+               .suggestions pre{overflow:auto;background:#153349;color:white;padding:.75rem;user-select:all}
+               .suggestions p{margin:.5rem 0}.suggestions summary{overflow-wrap:anywhere}
+               .type-figures{display:flex;align-items:center;flex-wrap:wrap;gap:1rem}
+               .type-figures a{flex:1 1 20rem}.type-figures img,.type-split img{width:100%;min-width:0}
+               .type-split{max-width:48rem;margin:auto}summary{cursor:pointer;font-weight:600;color:#00685d}
+               details{margin:1rem 0}.composition table{margin:1rem 0;font-variant-numeric:tabular-nums;max-height:32rem}
+               .composition td{text-align:right;min-width:5rem}.composition th{position:sticky;background:#edf6f6}
+               .composition th:first-child{left:0;min-width:9rem}.composition thead th{top:0;z-index:1}
+               .composition thead th:first-child{z-index:2}.count,#counts:checked~table .percent{display:none}
+               #counts:checked~table .count{display:inline}img{width:48%;min-width:min(100%,340px)}section{border-top:2px solid #167e75;margin-top:2rem}</style>',
                paste0("<body><small>cellsnake ",release,"</small><h1>",esc(title),"</h1>"),
                body,"</body></html>"),path)
 }
@@ -139,6 +149,17 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   Idents(object) <- "seurat_clusters"
   effective <- list(resolution=primary,reduction=reduction,integration=integration_info,npcs=ncol(Embeddings(object,"pca")),dims=graph$dims,k=graph$k,
                     n_neighbors=umap$k,nfeatures=length(VariableFeatures(object)))
+  annotation_panel <- NULL
+  annotation <- NULL
+  if (cfg$annotation$method!="none") {
+    annotation <- review_annotations(object,ids,cfg,branch,name,sample_id)
+    effective$annotation <- annotation$info
+    fields <- c("cell_type","cell_type_singler","cell_type_status","cell_type_manual",
+                "cell_type_auto","cell_type_marker","marker_status","mixed_cluster")
+    for (field in intersect(fields,names(annotation$rows)))
+      object[[field]] <- annotation$rows[[field]][annotation$index]
+    annotation_panel <- annotation_report(annotation,name,sample_id)
+  }
   if (!is.null(choice)) effective$selection <- choice[c("summary","warnings")]
   if (cfg$markers$method=="wilcox")
     effective$wilcox <- readRDS(file.path(branch$markers,"test.rds"))
@@ -152,6 +173,11 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   object@misc$cellsnake <- provenance
   validObject(object)
   dir.create(file.path(dest,"tables"),recursive=TRUE)
+  if (!is.null(annotation)) {
+    tsv(annotation$rows,file.path(dest,"tables/annotation.tsv"))
+    tsv(annotation$template,file.path(dest,"tables/annotation_template.tsv"))
+    if (!is.null(annotation$evidence)) tsv(annotation$evidence,file.path(dest,"tables/marker_evidence.tsv"))
+  }
   dir.create(file.path(dest,"figures"))
   writeLines(yaml::as.yaml(provenance),file.path(dest,"parameters.yaml"))
   if (export) saveRDS(object,file.path(dest,"seurat.rds"),
@@ -159,6 +185,12 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   saveRDS(as.integer(object$seurat_clusters)[order(cells,method="radix")],
           file.path(dest,".partition.rds"))
   meta <- object[[]]
+  type_panel <- counts <- NULL
+  if (!is.null(annotation)) {
+    counts <- type_counts(meta)
+    type_panel <- composition_report(counts,metadata,dest,cfg$output$format,report,
+                                     meta,Embeddings(object,"umap"))
+  }
   flat <- vapply(meta,function(v) is.atomic(v) && is.null(dim(v)),logical(1))
   tsv(meta[,flat,drop=FALSE],file.path(dest,"tables/metadata.tsv"))
   composition <- as.data.frame(table(cluster=object$seurat_clusters,sample=object$sample))
@@ -186,7 +218,7 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
   }
   resolution_panel <- resolution_report(partitions,meta,primary,
                                         Embeddings(object,"umap"),dest,cfg$output$format,report,choice)
-  notes <- NULL
+  notes <- ranked <- NULL
   if (!is.null(branch$markers)) {
     ranked <- readRDS(file.path(branch$markers,"markers.rds"))
     file <- marker_file(cfg$markers$method)
@@ -247,7 +279,11 @@ assemble <- function(branch, metadata, cfg, name, dest, runtime, export, report,
     '<a href="tables/metadata.tsv">Cell metadata</a> · <a href="parameters.yaml">Settings</a>',
     if (!is.null(effective$doublets)) sprintf("<p>scDblFinder · %s · %d predicted doublets before QC across %d captures.</p>",
       cfg$doublets$action,sum(vapply(effective$doublets,"[[",0,"predicted")),length(branch$qc)),
-    "<div>",previews,"</div>",integration_panel,resolution_panel,
+    if (!is.null(annotation)) '<p><a href="#cell-types">Composition</a> · <a href="#annotation">Review labels</a> · <a href="#embeddings">Clusters and samples</a></p>',
+    downstream_report(cfg,name,sample_id,metadata,counts,annotation,object[["RNA"]][[]],
+                      ranked,choice,nlevels(object$seurat_clusters),export),
+    type_panel,annotation_panel,
+    '<h2 id="embeddings">Clusters and samples</h2>',"<div>",previews,"</div>",integration_panel,resolution_panel,
     if (any(table(ids)<10)) "<aside>Some clusters have fewer than ten cells. Interpret rankings cautiously.</aside>",
     '<h2>Cluster composition</h2><a href="tables/cluster_composition.tsv">Download table</a>',
     html_table(composition),notes))
@@ -268,7 +304,7 @@ publish <- function(plan, selection, samples, state, tx, opt, runtime) {
   }
   shared <- length(unique(vapply(state$qc,hash,""))) == 1
   staged <- list()
-  script <- vapply(c("publish.R","compare.R"),function(f) identify(file.path(home,"R",f))$sha,"")
+  script <- vapply(c("publish.R","compare.R","labels.R","validation.R","composition.R","suggestions.R"),function(f) identify(file.path(home,"R",f))$sha,"")
   if (is.null(opt$until) && !file.exists("results/.cellsnake-index") &&
       any(file.exists(file.path("results",c("index.html","comparison.tsv","agreement.tsv")))))
     fail("Refusing to overwrite unmanaged comparison files")
@@ -276,6 +312,7 @@ publish <- function(plan, selection, samples, state, tx, opt, runtime) {
     b <- plan$branches[[name]]
     if (is.null(b$preprocess) && is.null(b$units)) next
     cfg <- selection$configs[[name]]
+    if (cfg$annotation$method!="none") b <- bind_overrides(b,name,state$manual[[name]])
     previous <- publication(name)
     deliver <- delivery(cfg,opt,previous)
     export <- deliver$export
@@ -292,7 +329,7 @@ publish <- function(plan, selection, samples, state, tx, opt, runtime) {
         file.exists(file.path(target,".summary.rds")) &&
         (!report || file.exists(file.path(target,"report.html")))) {
       if (!independent && unit_complete(target,export,report,cfg$markers$method)) next
-      if (independent && all(vapply(names(b$units),function(id)
+      if (independent && products_complete(target,required=cfg$annotation$method!="none") && all(vapply(names(b$units),function(id)
         unit_complete(file.path(target,"samples",id),export,report,cfg$markers$method),logical(1)))) next
     }
     stage <- file.path(run,"publish",name)

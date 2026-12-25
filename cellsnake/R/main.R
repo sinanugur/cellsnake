@@ -1,10 +1,12 @@
 # Keep user paths relative to the calling directory until the project is selected.
 main <- function(opt) {
+  if (opt$command=="refs") return(reference_command(opt))
   if (opt$command=="example") {
     dataset <- fallback(opt$input,"demo")
     if (!dataset %in% c("demo","pbmc")) fail("Choose cellsnake example demo or cellsnake example pbmc.")
     out <- path.expand(fallback(opt$outdir,paste0(dataset,"-input")))
     source(file.path(home,"R/examples.R"),local=TRUE)
+    if (dataset=="pbmc" && offline_mode()) fail("The PBMC example needs network access. Try cellsnake example demo.")
     if (dataset=="demo") demo_counts(out) else pbmc_counts(out)
     input <- if (dataset=="demo") out else file.path(out,"samples.csv")
     message("Example ready. Try cellsnake run ",shQuote(input)," -o study")
@@ -12,12 +14,13 @@ main <- function(opt) {
   }
   if (opt$command == "doctor") {
     cat("cellsnake",release,"\n")
+    runtime <- versions()
+    doctor_references(runtime,isTRUE(opt$verbose))
     if (!nzchar(Sys.which("snakemake"))) fail("Missing Snakemake 9. Activate the Bioconda environment or install the cellsnake[snakemake] extra.")
     snake <- system2("snakemake","--version",stdout=TRUE)
-    runtime <- versions()
     cat("R",runtime["R"],"| Seurat",runtime["Seurat"],"| Snakemake",snake,"\n")
     if (isTRUE(opt$verbose)) print(runtime)
-    core <- setdiff(names(runtime),c(doublet_packages,"presto","limma"))
+    core <- setdiff(names(runtime),c(doublet_packages,"SingleR","presto","limma"))
     absent <- core[runtime[core]=="missing"]
     if (length(absent)) fail("Missing core R packages: ",paste(absent,collapse=", "))
     if (!length(snake) || !startsWith(snake[1],"9.") ||
@@ -38,7 +41,7 @@ main <- function(opt) {
   initial <- getwd()
   root <- absolute(fallback(opt$outdir,initial),initial)
   dry <- isTRUE(opt[["dry-run"]])
-  materialize <- opt$command %in% c("export","report","plot")
+  materialize <- opt$command %in% c("export","report","plot","annotate")
   writing <- !dry && (opt$command %in% c("run","init") || materialize)
   if (!opt$command %in% c("init","run","history") && !file.exists(file.path(root,"cellsnake.yaml")) &&
       !file.exists(file.path(root,".cellsnake/pending.rds"))) fail("Missing project: ",root)
@@ -207,6 +210,11 @@ main <- function(opt) {
             if (!dry) fail("Run cellsnake run --name ",name," to repair the cache")
           } else {
             message(name," · ",opt$command," from cache, 0 numerical jobs")
+            if (opt$command=="annotate") {
+              if (config$annotation$method=="none") fail("Annotation is disabled. Enable annotation with cellsnake run first.")
+              state <- update_overrides(state,name,b,opt)
+              if (!dry) saveRDS(state$manual[[name]],file.path(run,"manual.rds"))
+            }
             if (opt$command=="plot" && !dry) {
               paths <- published_units(path,record$rows)
               for (i in seq_along(units))
@@ -254,7 +262,7 @@ main <- function(opt) {
     }
     commit_run(tx)
     if (opt$command=="init") message("Initialized ",cfg)
-    if (opt$command=="run" || opt$command %in% c("report","export"))
+    if (opt$command=="run" || opt$command %in% c("report","export","annotate"))
       show_results(names(selection$configs),state$published,full_run)
   },error=function(e) {
     if (writing) writeLines(conditionMessage(e),file.path(run,"error.txt"))

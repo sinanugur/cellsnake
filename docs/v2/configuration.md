@@ -76,6 +76,11 @@ Counts of features, PCs, dimensions and neighbors must be positive integers. Che
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `annotation.method` | `auto` | [SingleR annotation](annotation.md), `singler` to require it, `markers` for marker-only calls or `none` |
+| `annotation.reference` | `auto` | Species and tissue preset, or a name from `cellsnake refs list` |
+| `annotation.validate_markers` | `true` | Check SingleR calls and flag possible mixtures |
+| `annotation.marker_panel` | `auto` | Built-in blood panel or a mapping of labels to positive and optional negative gene lists saved by `--marker-panel` |
+| `annotation.tissue` | `general` | `general` or `pbmc` |
 | `markers.method` | `fast` | `fast`, `wilcox` or `none` |
 | `markers.min_pct` | `0.10` | Detection fraction from 0 to 1 |
 | `markers.logfc_threshold` | `0.25` | Nonnegative fold-change threshold on the log2 scale |

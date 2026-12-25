@@ -1,3 +1,12 @@
+# cellsnake 2.1.0.dev0
+
+- Find suggested next steps in the HTML report, including genes to plot, labels to review and previews of additional analyses.
+- Explore final cell type labels on UMAP, switch between sample percentages and counts, and compare mean sample percentages by condition in the offline HTML report.
+- Review sparse marker evidence and possible mixed clusters, run marker-only annotation offline and use `cellsnake annotate` to correct labels without rerunning the workflow.
+- Predict broad cell types with SingleR at the primary clustering resolution. Review assignments in the offline report, annotation TSV and Seurat metadata.
+- Fetch pinned celldex data on demand. Prepare offline machines with `cellsnake refs download`, inspect the cache with `cellsnake doctor` and verify files with `cellsnake refs verify`.
+- Include SingleR in the Linux x86-64 runtime. The R 4.3 ARM64 lock still provides the core workflow.
+
 # cellsnake 2.0.0
 
 cellsnake 2.0 takes filtered single-cell RNA counts to per-sample QC, joint Seurat v5 analysis, marker tables, offline reports and portable Seurat objects. Start a new project for 0.x data.

@@ -91,3 +91,17 @@ done
 Rscript --vanilla tests/benchmarks/summarize.R scratch measurements.csv
 Rscript --vanilla tests/release.R scratch
 ```
+
+## Marker validation in 2.1 development
+
+We checked the [annotation workflow](annotation.md) on the saved four-donor baseline, using the original sparse counts for 47 panel genes in all 20,152 retained cells. The same 27 clusters and saved SingleR predictions were used throughout.
+
+| Reference | Supported | Possible mixture | Conflicting | Untested |
+|---|---:|---:|---:|---:|
+| Monaco | 23 | 3 | 1 | 0 |
+| Blueprint/ENCODE | 21 | 3 | 2 | 1 |
+| HPCA | 20 | 3 | 1 | 3 |
+
+The panel flagged clusters 19 and 24 for T and NK cell signals. In cluster 26, 15 of 24 cells supported progenitors and seven supported platelets. The panel computes these flags directly from counts, so changing the reference does not independently confirm them. Conflicts include CD4 versus CD8 disagreements. The results measure agreement with an exploratory blood panel. There are no independent ground-truth labels.
+
+With the panel counts in memory, median validation time ranged from 68 to 77 ms per reference over five warm calls on one CPU thread. These timings exclude reading the full matrix, running SingleR, drawing plots and exporting the Seurat object.

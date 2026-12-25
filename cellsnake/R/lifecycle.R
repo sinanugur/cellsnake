@@ -122,6 +122,7 @@ freshness <- function(record,path,signature) {
   units <- published_units(path,rows)
   if (!file.exists(file.path(path,".cellsnake-analysis")) ||
       (any(rows$report) && !file.exists(file.path(path,"report.html"))) ||
+      (rows$mode[1]=="independent" && !products_complete(path)) ||
       !all(vapply(seq_along(units),function(i)
         unit_complete(units[i],rows$export[i],rows$report[i],rows$markers[i]),logical(1))))
     return("incomplete")
@@ -188,7 +189,7 @@ cache_usage <- function(plan,state,clean,dry) {
   refs <- table(unlist(roots,use.names=FALSE))
   cache <- ".cellsnake/cache"
   stages <- c("import","metrics","decide","doublets","doublet_qc","preprocess","integration",
-              "neighbors","embedding","cluster","stability","markers","wilcox")
+              "neighbors","embedding","cluster","stability","markers","wilcox","annotation")
   linked <- function(paths) any(nzchar(Sys.readlink(paths),keepNA=TRUE),na.rm=TRUE)
   if (linked(c(".cellsnake",cache))) fail("Refusing a linked cache")
   total <- shared <- reclaim <- 0
@@ -234,11 +235,17 @@ cache_usage <- function(plan,state,clean,dry) {
 delivery <- function(cfg,opt,previous) {
   export <- cfg$output$export && !isTRUE(opt[["no-export"]])
   report <- cfg$output$report && !isTRUE(opt[["no-report"]])
-  if (opt$command=="export" || opt$command=="report") {
+  if (opt$command %in% c("export","report","annotate")) {
     export <- opt$command=="export" || isTRUE(previous$rows$export[1])
     report <- opt$command=="report" || isTRUE(previous$rows$report[1])
   }
   list(export=export,report=report)
+}
+
+gene_index <- function(map,gene) {
+  index <- which(map$id==gene)
+  if (!length(index)) index <- which(map$symbol==gene | map$feature==gene)
+  index
 }
 
 plot_genes <- function(tx,branch,path,genes,format) {
@@ -249,8 +256,7 @@ plot_genes <- function(tx,branch,path,genes,format) {
   map <- object[["RNA"]][[]]
   stopifnot(identical(colnames(data),rownames(xy)),identical(rownames(data),rownames(map)))
   for (gene in genes) {
-    index <- which(map$id==gene)
-    if (!length(index)) index <- which(map$symbol==gene | map$feature==gene)
+    index <- gene_index(map,gene)
     if (length(index)!=1L) fail("Unknown or ambiguous gene ",gene," in ",path,". Use a unique feature ID.")
     value <- as.numeric(data[index,])
     draw_order <- order(value)

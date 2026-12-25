@@ -47,6 +47,12 @@ umap:
   n_neighbors: 30
   min_dist: 0.3
   metric: cosine
+annotation:
+  method: auto
+  reference: auto
+  tissue: general
+  validate_markers: true
+  marker_panel: auto
 markers:
   method: fast
   min_pct: 0.10

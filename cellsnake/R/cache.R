@@ -47,7 +47,7 @@ doublet_packages <- c("scDblFinder","SingleCellExperiment","SummarizedExperiment
 
 versions <- function() {
   packages <- c("Matrix","Seurat","SeuratObject","jsonlite","hdf5r","uwot","RcppAnnoy","irlba",
-                "digest","yaml","filelock",doublet_packages,"presto","limma")
+                "digest","yaml","filelock",doublet_packages,"SingleR","presto","limma")
   c(R = as.character(getRversion()),setNames(vapply(packages,function(pkg)
     tryCatch(as.character(packageVersion(pkg)),error=function(e) "missing"),""),packages))
 }
@@ -76,6 +76,7 @@ integration_groups <- function(cfg, metadata) {
 make_plan <- function(samples, configs, previous, joint, runtime, root=".", verify=FALSE) {
   jobs <- list()
   pending_selection <- FALSE
+  pending_references <- character()
   paths <- unique(unlist(lapply(samples$rows,"[[","files"),use.names=FALSE))
   sources <- setNames(lapply(paths,function(p) identify(p,previous[[p]])),paths)
   scripts <- file.path(home,"workflow","scripts")
@@ -104,6 +105,7 @@ make_plan <- function(samples, configs, previous, joint, runtime, root=".", veri
         }
       }
     }
+    if (stage=="annotation") settings$paths <- reference_paths(settings)
     jobs[[key]] <<- list(stage=stage,script=script,inputs=inputs,settings=settings,dest=dest)
     dest
   }
@@ -147,6 +149,7 @@ make_plan <- function(samples, configs, previous, joint, runtime, root=".", veri
     if (!joint) return(out)
     if (!startsWith(runtime["Seurat"],"5.") || !startsWith(runtime["SeuratObject"],"5."))
       fail("Joint analysis requires Seurat 5 and SeuratObject 5")
+    annotation <- annotation_spec(cfg,runtime,samples$rows)
     engine <- c("Seurat","SeuratObject","Matrix")
     seed <- list(seed=cfg$analysis$seed)
     pcs <- c(seed, cfg$reduction["dims"])
@@ -163,11 +166,13 @@ make_plan <- function(samples, configs, previous, joint, runtime, root=".", veri
       }
       b$neighbors <- add("neighbors",space,c(pcs,cfg$neighbors),c(engine,"RcppAnnoy"))
       b$embedding <- add("embedding",space,c(pcs,cfg$umap),c(engine,"uwot"))
+      if (!is.null(annotation$skip)) attr(b,"annotation_skip") <- annotation$skip
       primary <- cfg$clustering$resolution
       if (identical(primary,"auto")) {
         b <- auto_partitions(b,cfg$clustering,seed,engine,add,root,verify)
         if (is.null(b$cluster)) {
           pending_selection <<- TRUE
+          pending_references <<- union(pending_references,annotation$id)
           return(b)
         }
       } else {
@@ -178,6 +183,9 @@ make_plan <- function(samples, configs, previous, joint, runtime, root=".", veri
           add("cluster",b$neighbors,c(seed,list(resolution=r)),engine),""),keys)
         b$cluster <- b$partitions[[as.character(primary)]]
       }
+      if (!is.null(annotation$id))
+        b$annotation <- add("annotation",c(b$preprocess,b$cluster),annotation,
+                            c("SeuratObject","Matrix","SingleR","hdf5r"))
       marker_settings <- cfg$markers[setdiff(names(cfg$markers),"top_n")]
       if (cfg$markers$method=="fast")
         b$markers <- add("markers",c(b$preprocess,b$cluster),marker_settings,c("SeuratObject","Matrix"))
@@ -193,7 +201,8 @@ make_plan <- function(samples, configs, previous, joint, runtime, root=".", veri
     out$units <- setNames(lapply(seq_along(parts),unit),samples$metadata$sample)
     out
   })
-  list(jobs=jobs,branches=branches,sources=sources,pending_selection=pending_selection)
+  list(jobs=jobs,branches=branches,sources=sources,pending_selection=pending_selection,
+       pending_references=pending_references)
 }
 
 # The Linux lock contains packages built with different R patch versions.
@@ -212,7 +221,7 @@ run_scheduler <- function(args, run, verbose) {
               preprocess="Normalizing counts and computing PCA",integration="Integrating samples",
               neighbors="Building the neighbor graph",embedding="Computing UMAP",
               cluster="Clustering cells",stability="Checking cluster stability",
-              markers="Ranking markers",wilcox="Testing markers")
+              annotation="Annotating clusters with SingleR",markers="Ranking markers",wilcox="Testing markers")
   path <- file.path(run,"snakemake.log")
   log <- file(path,"at")
   on.exit(close(log))
@@ -269,6 +278,22 @@ schedule <- function(plan, run, opt) {
     message("All numerical results are up to date")
   } else if (any(valid)) {
     message("Reusing ",sum(valid)," of ",length(valid)," computations")
+  }
+  # Preflight cold auto-resolution runs before paying for graph stability.
+  # An already completed prediction needs no external reference files.
+  if (is.null(earlier)) {
+    for (name in names(plan$branches)) {
+      branch <- plan$branches[[name]]
+      note <- attr(fallback(branch$units,list(branch))[[1]],"annotation_skip")
+      if (!is.null(note)) message("Annotation skipped · ",name," · ",note)
+    }
+  }
+  needed <- Filter(function(job) job$stage=="annotation",jobs[!valid])
+  ids <- union(plan$pending_references,vapply(needed,function(job) job$settings$id,""))
+  for (id in ids) {
+    spec <- references[[id]]
+    message("SingleR    ",spec$species," · ",id," ",spec$version," · ",reference_status(spec))
+    if (!isTRUE(opt[["dry-run"]])) fetch_reference(id,isTRUE(opt$offline) || offline_mode())
   }
   if (isTRUE(opt[["dry-run"]]) || all(valid)) return(invisible(NULL))
   for (id in names(jobs)[!valid]) {

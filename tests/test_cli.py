@@ -32,6 +32,25 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(parse_args(["run", "--independent"])["mode"], "independent")
         self.assertEqual(parse_args(["cache", "clean", "--dry-run"])["action"], "clean")
 
+    def test_annotation(self):
+        self.assertEqual(parse_args(["refs"]), {"command": "refs", "action": "list"})
+        self.assertEqual(parse_args(["refs", "download", "human"])["reference"], "human")
+        self.assertEqual(parse_args(["run", "--no-annotation"])["annotation"], "none")
+        self.assertEqual(parse_args(["run", "--offline", "--tissue", "pbmc", "--reference", "monaco"]),
+                         dict(command="run", offline=True, tissue="pbmc", reference="monaco"))
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parse_args(["run", "--annotation", "singler", "--no-annotation"])
+
+    def test_annotation_overrides(self):
+        self.assertEqual(parse_args(["annotate", "-n", "pbmc", "--sample", "D1", "--labels", "edits.tsv"]),
+                         dict(command="annotate", name="pbmc", sample="D1", labels="edits.tsv"))
+        self.assertTrue(parse_args(["annotate", "--clear"])["clear"])
+        self.assertEqual(parse_args(["run", "--annotation", "markers", "--marker-panel", "panel.tsv"])["marker-panel"],
+                         "panel.tsv")
+        for args in (["annotate"], ["annotate", "--clear", "--labels", "a.tsv"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parse_args(args)
+
     def test_invalid_options(self):
         for argv in (["run", "--joint", "--independent"], ["run", "--res", "1"],
                      ["run", "--all-analyses", "-n", "A"], ["plot"], ["cache", "clear"],

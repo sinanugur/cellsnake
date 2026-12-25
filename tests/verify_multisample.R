@@ -59,6 +59,11 @@ for (id in c("A","B")) {
             all(LayerData(obj,layer="counts")==LayerData(baseline,layer="counts")[rownames(obj),colnames(obj)]),
             !any(grepl("integrated",Reductions(obj))))
 }
+independent <- read_table("independent/tables/cell_type_composition.tsv")
+stopifnot(any(grepl('href="independent/report.html"',readLines(file.path(root,"index.html")),fixed=TRUE)),
+          all(tapply(independent$cells,independent$sample,sum)==60L),
+          setequal(independent$sample,c("A","B")),
+          !file.exists(file.path(root,"independent/figures/umap_cell_types_by_sample.png")))
 rows <- read_table("comparison.tsv")
 scores <- read_table("agreement.tsv")
 stopifnot(nrow(rows)==5L,all(rows$status=="current"),nrow(scores)==3L,
@@ -69,7 +74,10 @@ for (page in pages) {
   text <- paste(readLines(page), collapse="\n")
   tags <- regmatches(text,gregexpr('(href|src)="[^"]+"',text))[[1]]
   links <- sub('"$','',sub('^[^"]+"','',tags))
-  stopifnot(all(file.exists(file.path(dirname(page),links))))
+  anchors <- startsWith(links,"#")
+  for (anchor in links[anchors])
+    stopifnot(grepl(sprintf('id="%s"',substring(anchor,2)),text,fixed=TRUE))
+  stopifnot(all(file.exists(file.path(dirname(page),links[!anchors]))))
 }
 cat("Validated both integrations, raw RNA markers, two independent objects, three resolutions,",
     nrow(scores),"matched comparisons and links in",length(pages),"HTML reports\n")

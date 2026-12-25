@@ -80,13 +80,13 @@ resolution_report <- function(partitions, meta, primary, coords, dest, format, r
     "<div>",previews,"</div>")
 }
 
-draw_preview <- function(dest,stem,format,draw,report) {
+draw_preview <- function(dest,stem,format,draw,report,alt=stem) {
   file <- paste0(stem,".",format)
   figure(file.path(dest,file),format,draw)
   if (!report) return(NULL)
   preview <- paste0(stem,".png")
   if (file != preview) figure(file.path(dest,preview),"png",draw)
-  sprintf('<a href="%s"><img src="%s" alt="%s"></a>',file,preview,stem)
+  sprintf('<a href="%s"><img src="%s" alt="%s"></a>',file,preview,esc(alt))
 }
 
 batch_note <- function(cfg,metadata) {
@@ -200,6 +200,10 @@ project_index <- function(doc, plan, samples, qc_paths, tx) {
     context <- c(sprintf('<a href="%s/report.html">%s</a> ',qc,qc),
                  if (any(rows$status!="current"))
                    "<aside>Outdated rows use earlier settings or inputs. Rerun those analyses to refresh.</aside>")
+    independent <- unique(rows$analysis[rows$mode=="independent" & rows$report])
+    if (length(independent))
+      context <- c(context,"<h2>Independent sample summaries</h2>",
+                   sprintf('<a href="%s/report.html">%s · all samples</a> ',independent,esc(independent)))
     warnings <- unique(unlist(lapply(configs[intersect(unique(rows$analysis),names(configs))],
                                     batch_note,metadata=samples$metadata)))
     if (length(warnings)) context <- c(context,paste0("<aside>",esc(warnings),"</aside>"))
@@ -227,12 +231,14 @@ unit_complete <- function(path, export, report, method) {
                 "tables/resolution_summary.tsv","tables/resolution_composition.tsv",
                 marker_file(method), if (export) "seurat.rds",
                 if (report) c("report.html","figures/umap_clusters.png"))
+  all(file.exists(file.path(path,products))) && products_complete(path)
+}
+
+products_complete <- function(path,required=FALSE) {
   manifest <- file.path(path,".products.rds")
-  if (file.exists(manifest)) {
-    sizes <- tryCatch(readRDS(manifest),error=function(e) NULL)
-    if (!length(sizes) || !identical(unname(sizes),file.size(file.path(path,names(sizes))))) return(FALSE)
-  }
-  all(file.exists(file.path(path,products)))
+  if (!file.exists(manifest)) return(!required)
+  sizes <- tryCatch(readRDS(manifest),error=function(e) NULL)
+  length(sizes)>0 && identical(unname(sizes),file.size(file.path(path,names(sizes))))
 }
 
 independent_outputs <- function(branch, metadata, cfg, name, target, stage, runtime, export, report, script) {
@@ -260,8 +266,19 @@ independent_outputs <- function(branch, metadata, cfg, name, target, stage, runt
   rows <- do.call(rbind,rows)
   tsv(rows,file.path(stage,"comparison.tsv"))
   writeLines(yaml::as.yaml(cfg),file.path(stage,"parameters.yaml"))
+  panel <- NULL
+  if (cfg$annotation$method!="none") {
+    dir.create(file.path(stage,"tables"))
+    dir.create(file.path(stage,"figures"))
+    counts <- independent_counts(parent,names(branch$units))
+    panel <- composition_report(counts,metadata,stage,cfg$output$format,report)
+    if (report) panel <- c(suggestion_panel(sample_step(counts,metadata)),panel)
+    files <- unlist(lapply(c("tables","figures"),function(dir)
+      file.path(dir,list.files(file.path(stage,dir)))))
+    saveRDS(setNames(file.size(file.path(stage,files)),files),file.path(stage,".products.rds"))
+  }
   if (report) html(file.path(stage,"report.html"),paste(name,"· Independent samples"),
                    comparison_html(rows,paste0("samples/",rows$sample,"/"),
-                                   "<p>Each sample was processed and clustered separately.</p>"))
+                                   c("<p>Each sample was processed and clustered separately. Compare matching cell type labels across samples with care.</p>",panel)))
   rows
 }

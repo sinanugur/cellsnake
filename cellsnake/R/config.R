@@ -9,12 +9,20 @@ label <- function(x) {
          ". Start with a letter or digit. Use letters, digits, dots, underscores or hyphens.")
   x
 }
+source(file.path(home,"R/references.R"))
+source(file.path(home,"R/validation.R"))
 limits <- c("min_features", "min_counts", "max_features", "max_counts", "max_mito")
 defaults <- yaml::read_yaml(file.path(home, "defaults.yaml"), eval.expr = FALSE)
 
 # Convert the explicit CLI overrides into the same types used by YAML.
 normalize_options <- function(opt) {
   cmd <- opt$command
+  if (!is.null(opt$labels)) opt$labels <- normalizePath(opt$labels,mustWork=TRUE)
+  panel <- opt[["marker-panel"]]
+  if (!is.null(panel) && panel!="auto") {
+    opt[["marker-panel"]] <- read_panel(panel)
+    if (is.null(opt$annotation) && is.null(opt$reference)) opt$annotation <- "markers"
+  }
   if (cmd=="plot") {
     if (grepl(",[[:space:]]*$",opt$genes)) fail("Supply --genes GENE1,GENE2")
     opt$genes <- unique(trimws(strsplit(opt$genes,",",fixed=TRUE)[[1]]))
@@ -59,6 +67,8 @@ check_qc <- function(qc) {
 }
 
 choices <- list(project.species = c("human","mouse","custom"), qc.mode = c("auto","fixed","none"),
+                annotation.method = c("auto","singler","markers","none"), annotation.tissue = c("general","pbmc"),
+                annotation.reference = c("auto",names(references),names(reference_aliases)),
                 markers.method = c("fast","none","wilcox"), output.format = c("pdf","png","svg"),
                 output.rds_compression = c("gzip","none"),
                 analysis.mode = c("joint","independent"), integration.method = c("none","rpca","cca"),
@@ -68,6 +78,7 @@ checked <- function(section, key, value) {
   field <- paste(section, key, sep = ".")
   if (!key %in% names(defaults[[section]])) fail("Unknown setting ", field)
   ref <- defaults[[section]][[key]]
+  if (field == "annotation.marker_panel") return(check_panel(value))
   if (field == "clustering.resolution" && identical(value,"auto")) return(value)
   if (section == "qc" && key %in% limits) return(threshold(value, key))
   if (is.null(ref) && is.null(value)) return(NULL)
@@ -145,6 +156,8 @@ resolve <- function(doc) {
     parent <- if (is.null(spec$extends)) shared else visit(spec$extends, c(chain, name))
     cfg <- overlay(parent, spec)
     check_qc(cfg$qc)
+    if (cfg$annotation$method=="markers" && cfg$project$species=="custom" &&
+        identical(cfg$annotation$marker_panel,"auto")) fail("Custom species need --marker-panel for marker annotation.")
     if (cfg$reduction$dims > cfg$reduction$npcs) fail("dims cannot exceed npcs")
     if (cfg$analysis$mode == "independent" && cfg$integration$method != "none")
       fail("Independent mode cannot use integration")
@@ -159,6 +172,8 @@ select_analyses <- function(doc, opt, active) {
   paths <- c("rds-compression"="output.rds_compression",mode="analysis.mode",integrate="integration.method",batch="integration.batch",
              doublets="doublets.method","doublet-action"="doublets.action","doublet-rate"="doublets.expected_rate",
              resolutions="clustering.resolutions",qc="qc.mode", nmads="qc.nmads", nfeatures="normalization.nfeatures",
+             annotation="annotation.method","marker-panel"="annotation.marker_panel",
+             reference="annotation.reference",tissue="annotation.tissue",
              seed="analysis.seed", npcs="reduction.npcs", dims="reduction.dims",
              resolution="clustering.resolution", markers="markers.method", format="output.format",
              setNames(paste0("qc.", limits), gsub("_","-",limits)))
@@ -180,6 +195,15 @@ select_analyses <- function(doc, opt, active) {
       parent <- fallback(opt$from, active)
       doc$analyses[[selected]] <- if (nzchar(parent))
         all[[parent]][setdiff(names(defaults),c("version","project"))] else mapping()
+    }
+    if ("marker-panel" %in% overrides && identical(opt$annotation,"none"))
+      fail("Cannot select a panel while disabling annotation.")
+    if (identical(opt$annotation,"markers") && !is.null(opt$reference))
+      fail("Marker-only annotation does not use a reference.")
+    if (any(c("reference","tissue") %in% overrides)) {
+      if (identical(opt$annotation,"none")) fail("Cannot select a reference while disabling annotation.")
+      if (is.null(opt$annotation)) doc$analyses[[selected]]$annotation$method <- "auto"
+      if (!is.null(opt$tissue) && is.null(opt$reference)) doc$analyses[[selected]]$annotation$reference <- "auto"
     }
     for (option in overrides) {
       parts <- strsplit(paths[[option]], ".", fixed = TRUE)[[1]]

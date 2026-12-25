@@ -44,6 +44,8 @@ for (platform in c("linux-64","linux-aarch64")) {
   stopifnot(!any(grepl("slurm|scdblfinder|xgboost",core,ignore.case=TRUE)),
             any(grepl(paste0("/",platform,"/python-3."),core,fixed=TRUE)))
   for (spec in yaml::read_yaml("environment.yml")$dependencies) {
+    # Bioconda has no R 4.3 build of SingleR for ARM64.
+    if (platform=="linux-aarch64" && startsWith(spec,"bioconductor-singler=")) next
     parts <- strsplit(spec,"=",fixed=TRUE)[[1]]
     prefix <- paste0("/",parts[1],"-",if (length(parts)>1L) parts[2] else "")
     stopifnot(any(grepl(prefix,core,fixed=TRUE)))

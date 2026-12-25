@@ -2,6 +2,10 @@
 
 Run `cellsnake --help` for a quick start and `cellsnake run --help` for analysis options. Use `cellsnake --version` for the release and `cellsnake doctor` to check the environment. Add `--verbose` to `doctor` for package versions. Project commands accept `-o DIR` or `--outdir DIR`. The default is the working directory.
 
+## Annotation references
+
+Use `cellsnake refs list`, `cellsnake refs path`, `cellsnake refs download NAME` and `cellsnake refs verify NAME` to [prepare the offline cache](annotation.md). `cellsnake doctor` reports missing default references without downloading them.
+
 ## Create and run
 
 For practice, `cellsnake example` creates two synthetic samples in a new `demo-input/` directory offline. `cellsnake example pbmc` downloads four [PBMC matrices](pbmc.md) to `pbmc-input/` and verifies their checksums. Use `-o DIR` to choose a different destination.
@@ -28,6 +32,7 @@ Choose one of `--name`, `--analyses` and `--all-analyses`. Without a selection, 
 
 | Option | Behavior |
 |---|---|
+| `--offline` | Disable reference downloads for this run. |
 | `--until qc` | Stop after per-capture QC and optional doublet detection. |
 | `-j N`, `--cores N` | Local CPU budget, default 1 for the local profile. |
 | `--profile local`, `--profile slurm`, `--profile DIR` | Select a built-in or trusted custom Snakemake profile. See [installation](release.md). |
@@ -56,9 +61,20 @@ Use these options on `run`. The [configuration reference](configuration.md) list
 | `--seed` | Nonnegative integer |
 | `--resolution` | Positive primary value (default 0.8) or `auto` for [stability selection](integration.md#select-a-resolution-automatically). |
 | `--resolutions` | Comma-separated extra values, or the exact candidates with `auto`. Use `none` to clear the list. |
+| `--annotation`, `--no-annotation` | `auto`, `singler`, `markers`, `none`. The shortcut saves `none`. |
+| `--marker-panel` | [Marker panel TSV](annotation.md#marker-only-annotation) or `auto` |
+| `--tissue`, `--reference` | `general` or `pbmc`, and a [reference name](annotation.md) or `auto`. |
 | `--markers` | `fast`, `wilcox` or `none` |
 | `--format` | `pdf`, `png` or `svg` |
 | `--rds-compression` | `gzip` or `none`. Set this on `run` even when exporting later. |
+
+## Edit labels
+
+```text
+cellsnake annotate [-o DIR] [-n NAME] [--sample SAMPLE] (--labels TSV | --clear) [--dry-run]
+```
+
+Edit a copy of the [annotation template](annotation.md#review-and-correct-cell-types). Specify the sample only for independent analyses.
 
 ## Inspect a project
 

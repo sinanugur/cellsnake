@@ -12,7 +12,7 @@ tryCatch({
     if (!requireNamespace(pkg,quietly=TRUE))
       stop("Missing R package ",pkg,". Activate the cellsnake Bioconda environment.",call.=FALSE)
   }
-  for (module in c("config","inputs","cache","resolution","compare","publish","lifecycle","main"))
+  for (module in c("config","inputs","cache","resolution","compare","labels","composition","suggestions","publish","lifecycle","main"))
     source(file.path(home,"R",paste0(module,".R")))
   options_cli <- normalize_options(jsonlite::fromJSON(commandArgs(trailingOnly=TRUE)[[1]]))
   withCallingHandlers(main(options_cli),warning=function(w) {

@@ -12,9 +12,10 @@ test <- function(script,...) {
 }
 project <- function(name) file.path(root,name)
 if (args=="core") {
-  for (name in c("release","unit","resolution","lifecycle")) test(name)
+  for (name in c("release","unit","resolution","annotation","validation","composition","suggestions","lifecycle")) test(name)
   for (mode in c("qc","formats","joint","rerun","multisample","wilcox","auto"))
     test("integration",mode,project(if (mode %in% c("rerun","wilcox","auto")) "joint" else mode))
+  test("labels_cli",project("joint"))
   test("lifecycle_cli","prepare",project("life"),project("multisample"))
   for (mode in c("deliver","recover","stale")) test("lifecycle_cli",mode,project("life"))
 } else test("integration","doublets",project("doublets"))

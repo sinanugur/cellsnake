@@ -12,7 +12,7 @@ rule artifact:
     output:
         directory(".cellsnake/cache/{stage}/{key}")
     wildcard_constraints:
-        stage="import|metrics|decide|doublets|doublet_qc|preprocess|integration|neighbors|embedding|cluster|stability|markers|wilcox",
+        stage="import|metrics|decide|doublets|doublet_qc|preprocess|integration|neighbors|embedding|cluster|stability|markers|wilcox|annotation",
         key="[a-f0-9]{64}"
     message:
         "cellsnake · {wildcards.stage} · {wildcards.key}"
