@@ -48,6 +48,17 @@ A real four-donor analysis
    Follow the :doc:`PBMC example <v2/pbmc>` to see which clusters are dominated
    by one donor and how integration changes the result.
 
+Citation
+--------
+
+If you use cellsnake in your research, please cite the paper and report
+the software version you used. Run ``cellsnake --version`` to check it.
+
+Umu SU, Rapp Vander-Elst K, Karlsen VT, Chouliara M, Bækkevold ES,
+Jahnsen FL, Domanska D (2023).
+`Cellsnake: a user-friendly tool for single-cell RNA sequencing analysis <https://doi.org/10.1093/gigascience/giad091>`_.
+*GigaScience*, 12, giad091.
+
 .. toctree::
    :caption: Getting started
    :maxdepth: 1

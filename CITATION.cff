@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Please cite the cellsnake software and the methods used in your analysis."
+message: "Please cite the cellsnake paper and the methods used in your analysis. Report the software version you used."
 title: cellsnake
 type: software
 version: 2.1.0.dev0
@@ -8,3 +8,26 @@ authors:
   - family-names: Umu
     given-names: Sinan Uğur
 repository-code: "https://github.com/sinanugur/cellsnake"
+preferred-citation:
+  type: article
+  title: "Cellsnake: a user-friendly tool for single-cell RNA sequencing analysis"
+  authors:
+    - family-names: Umu
+      given-names: Sinan U
+    - family-names: Rapp Vander-Elst
+      given-names: Karoline
+    - family-names: Karlsen
+      given-names: Victoria T
+    - family-names: Chouliara
+      given-names: Manto
+    - family-names: Bækkevold
+      given-names: Espen Sønderaal
+    - family-names: Jahnsen
+      given-names: Frode Lars
+    - family-names: Domanska
+      given-names: Diana
+  journal: GigaScience
+  volume: 12
+  year: 2023
+  start: giad091
+  doi: "10.1093/gigascience/giad091"

@@ -71,3 +71,9 @@ cellsnake run -o study --name integrated --integrate rpca
 | `--cores 4` | Use up to four CPU cores. |
 
 [All options](docs/v2/cli.md) · [Input formats](docs/v2/inputs.md) · [Four-donor PBMC example](docs/v2/pbmc.md)
+
+## Citation
+
+If you use cellsnake in your research, please cite the paper and report the software version you used.
+
+Umu SU, Rapp Vander-Elst K, Karlsen VT, Chouliara M, Bækkevold ES, Jahnsen FL, Domanska D (2023). [Cellsnake: a user-friendly tool for single-cell RNA sequencing analysis](https://doi.org/10.1093/gigascience/giad091). *GigaScience*, 12, giad091.
